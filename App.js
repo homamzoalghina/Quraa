@@ -1,12 +1,15 @@
-import React,{useState,useEffect,useMemo,useRef,useCallback} from 'react';
-import {View,Text,FlatList,Pressable,Modal,ScrollView,TextInput,useWindowDimensions,useColorScheme,StatusBar,Share} from 'react-native';
+import React,{useState,useEffect,useMemo,useRef} from 'react';
+import {View,Text,FlatList,Pressable,Modal,ScrollView,TextInput,useWindowDimensions,useColorScheme,StatusBar,Share,PanResponder,I18nManager} from 'react-native';
 import {useFonts} from 'expo-font';
+import {Ionicons} from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PAGES from './pages.json';
 import META from './chapters.json';
 import TR from './trans.json';
 
+I18nManager.allowRTL(false);I18nManager.forceRTL(false);
+const L={direction:'ltr'};
 const CH=META.c, MARK=/^[٠-٩]+$/;
 const norm=s=>s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/[ٱأإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
 const AY=new Map();
@@ -14,91 +17,157 @@ PAGES.forEach((pg,i)=>pg.forEach(l=>l.k==='a'&&l.w.forEach(([t,s,a])=>{
   const k=s+':'+a;let o=AY.get(k);if(!o){o={s,a,p:i+1,t:''};AY.set(k,o);}
   if(!MARK.test(t))o.t+=(o.t?' ':'')+t;})));
 const AYL=[...AY.values()];
+const NAMES={voice:'قرآني بصوتي',home:'الرئيسية',rec:'التسجيل',com:'المجتمعات',more:'المزيد',s:'البحث',b:'علاماتي المرجعية'};
 
-const Pg=React.memo(({p,w,sel,onTap,c})=>{
+function Pg({p,w,sel,onTap,c}){
   const fs=Math.min(w*0.047,30),lh=fs*1.95;
-  return <ScrollView style={{width:w}} contentContainerStyle={{padding:10}}>
-    <View style={{borderWidth:2,borderColor:c.gold,padding:6,backgroundColor:c.page}}>
+  return <ScrollView contentContainerStyle={{paddingBottom:16}}>
+    <View style={{margin:10,borderWidth:2,borderColor:c.gold,padding:3,backgroundColor:c.page}}>
+      <View style={{borderWidth:1.5,borderColor:c.green,padding:6}}>
       {PAGES[p-1].map((l,i)=>{
-        if(l.k==='s')return <View key={i} style={{height:lh,borderWidth:1,borderColor:c.gold,backgroundColor:c.head,justifyContent:'center',marginVertical:2}}>
-          <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs*1.1,color:c.green}}>سورة {CH[l.n-1].n}</Text></View>;
+        if(l.k==='s')return <View key={i} style={{height:lh,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.band,borderRadius:12,justifyContent:'center',marginVertical:2}}>
+          <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs*1.1,color:'#F3DC8A'}}>سورة {CH[l.n-1].n}</Text></View>;
         if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
           <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
         return <View key={i} style={{height:lh,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
           {l.w.map(([t,s,a],j)=>{
             const on=sel&&sel.s===s&&sel.a===a;
             return <Pressable key={j} onPress={()=>onTap(s,a)}>
-              <Text style={{fontFamily:'Hafs',fontSize:fs,color:MARK.test(t)?c.gold:c.text,backgroundColor:on?c.sel:'transparent'}}>{MARK.test(t)?'\u06DD'+t:t}</Text></Pressable>;})}
+              <Text style={{fontFamily:'Hafs',fontSize:fs,color:MARK.test(t)?c.gold:c.text,backgroundColor:on?c.sel:'transparent'}}>{t}</Text></Pressable>;})}
         </View>;})}
+      </View>
     </View>
-    <Text style={{textAlign:'center',color:c.sub,marginTop:6}}>{p}</Text>
-  </ScrollView>;});
+    <Text style={{textAlign:'center',color:c.sub}}>{p}</Text>
+  </ScrollView>;}
 
 export default function App(){
   const [ok]=useFonts({Hafs:require('./Hafs.ttf')});
   const dark=useColorScheme()==='dark',{width}=useWindowDimensions();
-  const c=dark?{bg:'#10130F',page:'#171B16',head:'#1F2A1F',text:'#EDEADF',sub:'#9A9A8E',green:'#8FD0A0',gold:'#D9B34A',sel:'#3A4A2A',bar:'#0F5132'}
-              :{bg:'#FBF8EF',page:'#FFFDF7',head:'#EAF3DE',text:'#1B1B18',sub:'#6B6B60',green:'#0F5132',gold:'#B8901F',sel:'#F6E7B0',bar:'#0F5132'};
+  const c=dark?{bg:'#10130F',page:'#171B16',head:'#1F2A1F',band:'#1F4D36',text:'#EDEADF',sub:'#9A9A8E',green:'#8FD0A0',gold:'#D9B34A',sel:'#3A4A2A',bar:'#0B3B25'}
+              :{bg:'#FBF8EF',page:'#FFFDF7',head:'#EAF3DE',band:'#0F5132',text:'#1B1B18',sub:'#6B6B60',green:'#0F5132',gold:'#B8901F',sel:'#F6E7B0',bar:'#0F5132'};
   const [view,setView]=useState('m'),[page,setPage]=useState(1),[sel,setSel]=useState(null),[marks,setMarks]=useState([]),[q,setQ]=useState(''),[ready,setReady]=useState(false),[toast,setToast]=useState('');
-  const list=useRef(null);
+  const [menu,setMenu]=useState(false),[fab,setFab]=useState(false),[pick,setPick]=useState(null),[pin,setPin]=useState('');
+  const api=useRef({});
   useEffect(()=>{(async()=>{
     try{const p=await AsyncStorage.getItem('last');if(p)setPage(+p);const m=await AsyncStorage.getItem('marks');if(m)setMarks(JSON.parse(m));}catch(e){}
     setReady(true);})();},[]);
   const saveMarks=m=>{setMarks(m);AsyncStorage.setItem('marks',JSON.stringify(m)).catch(()=>{});};
-  const goto=(p,s)=>{setPage(p);setSel(s||null);setView('m');AsyncStorage.setItem('last',''+p).catch(()=>{});
-    setTimeout(()=>list.current&&list.current.scrollToIndex({index:p-1,animated:false}),50);};
-  const onTap=useCallback((s,a)=>setSel({s,a}),[]);
+  const go=(p,s)=>{p=Math.max(1,Math.min(604,p));setPage(p);setSel(s||null);setView('m');AsyncStorage.setItem('last',''+p).catch(()=>{});};
+  const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
+  api.current={page,go};
+  const pan=useRef(PanResponder.create({
+    onMoveShouldSetPanResponder:(e,g)=>Math.abs(g.dx)>25&&Math.abs(g.dx)>Math.abs(g.dy)*1.5,
+    onPanResponderRelease:(e,g)=>{const a=api.current;if(g.dx>60)a.go(a.page+1);else if(g.dx<-60)a.go(a.page-1);}})).current;
   const first=PAGES[page-1].find(l=>l.k==='a'),sn=first?first.w[0][1]:PAGES[page-1][0].n;
+  const cj=META.j.filter(x=>x.p<=page).length||1;
   const pm=marks.find(m=>m.page===page&&!m.a);
-  const togglePage=()=>saveMarks(pm?marks.filter(m=>m!==pm):[...marks,{page,t:'سورة '+CH[sn-1].n,time:Date.now()}]);
+  const togglePage=()=>{saveMarks(pm?marks.filter(m=>m!==pm):[...marks,{page,t:'سورة '+CH[sn-1].n,time:Date.now()}]);note(pm?'أُزيلت العلامة':'أُضيفت العلامة');};
   const res=useMemo(()=>{const n=norm(q.trim());if(n.length<2)return[];const r=[];for(const o of AYL){if(norm(o.t).includes(n)){r.push(o);if(r.length>=50)break;}}return r;},[q]);
-  const note=m=>{setToast(m);setTimeout(()=>setToast(''),1500);};
   if(!ok||!ready)return <View style={{flex:1,backgroundColor:c.bg}}/>;
   const o=sel&&AY.get(sel.s+':'+sel.a),key=sel&&sel.s+':'+sel.a;
   const txt=o&&o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']';
+  const mush=view==='m'||view==='s'||view==='b';
+  const Chip=({l,f,off})=><Pressable onPress={f} style={{flexDirection:'row-reverse',alignItems:'center',backgroundColor:c.head,borderRadius:16,borderWidth:0.5,borderColor:c.gold,paddingVertical:7,paddingHorizontal:12,opacity:off?0.5:1}}>
+    <Text style={{color:c.green,fontSize:14,marginLeft:4}}>{l}</Text><Ionicons name="chevron-down" size={14} color={c.green}/></Pressable>;
+  const Tab=({k,l,ic,v})=><Pressable onPress={()=>setView(v||k)} style={{alignItems:'center',width:62}}>
+    <Ionicons name={ic} size={22} color={(v||k)===view||(k==='m'&&mush)?c.green:c.sub}/>
+    <Text style={{fontSize:11,color:(v||k)===view||(k==='m'&&mush)?c.green:c.sub}}>{l}</Text></Pressable>;
+  const Item=({ic,t,sub,f})=><Pressable onPress={()=>{setMenu(false);f();}} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:10}}>
+    <View style={{width:42,height:42,borderRadius:21,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name={ic} size={20} color="#F3DC8A"/></View>
+    <View style={{flex:1,marginHorizontal:10}}><Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{t}</Text><Text style={{color:c.sub,fontSize:12,textAlign:'right'}}>{sub}</Text></View>
+    <Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>;
   const Btn=({l,f})=><Pressable onPress={f} style={{padding:10}}><Text style={{color:c.green,fontSize:15}}>{l}</Text></Pressable>;
-  return <View style={{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}}>
+  return <View style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>
     <StatusBar barStyle="light-content"/>
-    <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',padding:12,backgroundColor:c.bar}}>
-      <Text style={{color:'#fff',fontSize:17}}>{view==='m'?'سورة '+CH[sn-1].n+' · صفحة '+page:view==='i'?'الفهرس':view==='s'?'البحث':'علاماتي'}</Text>
-      {view==='m'&&<Pressable onPress={togglePage}><Text style={{color:'#E8C766',fontSize:20}}>{pm?'★':'☆'}</Text></Pressable>}
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,paddingVertical:12,backgroundColor:c.bar}}>
+      <Pressable onPress={()=>setMenu(true)} hitSlop={10}><Ionicons name="menu" size={28} color="#fff"/></Pressable>
+      <Text style={{color:'#E8C766',fontSize:22,fontFamily:'Hafs'}}>{view==='m'?'قُرّاء':NAMES[view]}</Text>
+      {view==='m'?<Pressable onPress={togglePage} hitSlop={10}><Ionicons name={pm?'bookmark':'bookmark-outline'} size={26} color="#E8C766"/></Pressable>:<View style={{width:28}}/>}
     </View>
-    <View style={{flex:1}}>
-      {view==='m'&&<FlatList ref={list} data={PAGES.map((_,i)=>i+1)} keyExtractor={i=>''+i} horizontal inverted pagingEnabled
-        initialScrollIndex={page-1} getItemLayout={(_,i)=>({length:width,offset:width*i,index:i})} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={1}
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={e=>{const p=Math.round(e.nativeEvent.contentOffset.x/width)+1;setPage(p);setSel(null);AsyncStorage.setItem('last',''+p).catch(()=>{});}}
-        renderItem={({item})=><Pg p={item} w={width} sel={sel&&AY.get(sel.s+':'+sel.a).p===item?sel:null} onTap={onTap} c={c}/>}/>}
-      {view==='i'&&<FlatList data={CH} keyExtractor={x=>''+x.id} renderItem={({item})=>
-        <Pressable onPress={()=>goto(item.p)} style={{flexDirection:'row-reverse',justifyContent:'space-between',padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
-          <Text style={{color:c.text,fontSize:17}}>{item.id}. {item.n}</Text><Text style={{color:c.sub}}>{item.v} آية · ص {item.p}</Text></Pressable>}/>}
+    {view==='m'&&<View style={{flexDirection:'row-reverse',justifyContent:'space-around',padding:8,backgroundColor:c.page,borderBottomWidth:0.5,borderColor:c.gold}}>
+      <Chip l={'الصفحة '+page} f={()=>{setPin('');setPick('page');}}/>
+      <Chip l={'سورة '+CH[sn-1].n} f={()=>setPick('surah')}/>
+      <Chip l={'الجزء '+cj} f={()=>setPick('juz')}/>
+    </View>}
+    <View style={{flex:1}} {...(view==='m'?pan.panHandlers:{})}>
+      {view==='m'&&<Pg key={page} p={page} w={width} sel={sel&&AY.get(sel.s+':'+sel.a).p===page?sel:null} onTap={(s,a)=>setSel({s,a})} c={c}/>}
       {view==='s'&&<View style={{flex:1}}>
-        <TextInput value={q} onChangeText={setQ} placeholder="ابحث بكلمة أو عبارة" placeholderTextColor={c.sub} style={{margin:12,padding:10,borderWidth:1,borderColor:c.gold,color:c.text,textAlign:'right',fontSize:16}}/>
+        <TextInput value={q} onChangeText={setQ} placeholder="ابحث بكلمة أو عبارة" placeholderTextColor={c.sub} style={{margin:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'right',fontSize:16}}/>
         <FlatList data={res} keyExtractor={x=>x.s+':'+x.a} ListEmptyComponent={q.trim().length>1?<Text style={{color:c.sub,textAlign:'center',margin:20}}>لا توجد نتائج</Text>:null}
-          renderItem={({item})=><Pressable onPress={()=>goto(item.p,{s:item.s,a:item.a})} style={{padding:12,borderBottomWidth:0.5,borderColor:c.sub}}>
+          renderItem={({item})=><Pressable onPress={()=>go(item.p,{s:item.s,a:item.a})} style={{padding:12,borderBottomWidth:0.5,borderColor:c.sub}}>
             <Text style={{fontFamily:'Hafs',fontSize:20,color:c.text,textAlign:'right'}} numberOfLines={2}>{item.t}</Text>
             <Text style={{color:c.sub,textAlign:'right'}}>{CH[item.s-1].n} · آية {item.a} · صفحة {item.p}</Text></Pressable>}/></View>}
       {view==='b'&&<FlatList data={marks} keyExtractor={x=>''+x.time} ListEmptyComponent={<Text style={{color:c.sub,textAlign:'center',margin:20}}>لا توجد علامات بعد</Text>}
-        renderItem={({item})=><Pressable onPress={()=>goto(item.page,item.a?{s:item.s,a:item.a}:null)} onLongPress={()=>saveMarks(marks.filter(m=>m!==item))} style={{padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
+        renderItem={({item})=><Pressable onPress={()=>go(item.page,item.a?{s:item.s,a:item.a}:null)} onLongPress={()=>{saveMarks(marks.filter(m=>m!==item));note('حُذفت العلامة');}} style={{padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
           <Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{item.t}{item.a?' · آية '+item.a:''} · صفحة {item.page}</Text></Pressable>}/>}
+      {!mush&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
+        <Ionicons name="construct-outline" size={44} color={c.gold}/>
+        <Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
+        <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
     </View>
-    <View style={{flexDirection:'row-reverse',justifyContent:'space-around',borderTopWidth:0.5,borderColor:c.sub,backgroundColor:c.page}}>
-      {[['m','المصحف'],['i','الفهرس'],['s','البحث'],['b','علاماتي']].map(([k,l])=>
-        <Pressable key={k} onPress={()=>setView(k)} style={{padding:14}}><Text style={{color:view===k?c.green:c.sub,fontSize:15}}>{l}</Text></Pressable>)}
+    <View style={{height:84}}>
+      <View style={{position:'absolute',left:12,right:12,bottom:8,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
+        <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/>
+        <View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="المزيد" ic="ellipsis-horizontal"/></View>
+      <Pressable onPress={()=>setView('rec')} onLongPress={()=>setFab(true)} delayLongPress={2000} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:31,backgroundColor:c.band,borderWidth:2.5,borderColor:c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
+        <Ionicons name="mic" size={30} color="#fff"/></Pressable>
     </View>
-    {!!toast&&<View style={{position:'absolute',bottom:80,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
+    {!!toast&&<View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
+
+    <Modal visible={menu} transparent animationType="fade" onRequestClose={()=>setMenu(false)}>
+      <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.4)'}]} onPress={()=>setMenu(false)}>
+        <View style={{position:'absolute',left:12,top:(StatusBar.currentHeight||30)+52,width:'78%',backgroundColor:c.page,borderRadius:18,borderWidth:1,borderColor:c.gold,paddingHorizontal:14,paddingVertical:6,elevation:10}}>
+          <Item ic="search" t="البحث" sub="البحث عن آية أو كلمة" f={()=>setView('s')}/>
+          <Item ic="bookmark-outline" t="إضافة علامة مرجعية" sub="حفظ موضع القراءة الحالي" f={()=>{setView('m');togglePage();}}/>
+          <Item ic="bookmarks-outline" t="علاماتي المرجعية" sub="عرض العلامات المحفوظة" f={()=>setView('b')}/>
+        </View></Pressable></Modal>
+
+    <Modal visible={pick==='juz'} transparent animationType="slide" onRequestClose={()=>setPick(null)}>
+      <View style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>
+        <Pressable onPress={()=>setPick(null)} style={{padding:14}}><Ionicons name="close" size={26} color={c.text}/></Pressable>
+        <FlatList data={META.j} keyExtractor={x=>''+x.n} renderItem={({item})=>
+          <Pressable onPress={()=>{setPick(null);go(item.p);}} style={{flexDirection:'row-reverse',justifyContent:'space-between',padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
+            <Text style={{color:c.text,fontSize:17}}>الجزء {item.n}</Text><Text style={{color:c.sub}}>{CH[item.s-1].n} · آية {item.a} · ص {item.p}</Text></Pressable>}/></View></Modal>
+
+    <Modal visible={fab} transparent animationType="fade" onRequestClose={()=>setFab(false)}>
+      <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.45)',justifyContent:'flex-end',alignItems:'center',paddingBottom:100}]} onPress={()=>setFab(false)}>
+        <View style={{backgroundColor:c.page,borderRadius:40,borderWidth:1.5,borderColor:c.gold,padding:10,alignItems:'center'}}>
+          <Pressable onPress={()=>{setFab(false);setView('rec');}} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6,paddingHorizontal:8}}>
+            <View style={{width:58,height:58,borderRadius:29,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="mic" size={28} color="#F3DC8A"/></View>
+            <Text style={{color:c.text,fontSize:17,marginHorizontal:12}}>تسجيل</Text></Pressable>
+          <Pressable onPress={()=>{setFab(false);setView('voice');}} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6,paddingHorizontal:8}}>
+            <View style={{width:58,height:58,borderRadius:29,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="play" size={28} color="#F3DC8A"/></View>
+            <Text style={{color:c.text,fontSize:17,marginHorizontal:12}}>استماع بصوتي</Text></Pressable>
+          <Pressable onPress={()=>setFab(false)} style={{width:58,height:58,borderRadius:29,backgroundColor:'#B3261E',alignItems:'center',justifyContent:'center',marginTop:8}}>
+            <Ionicons name="close" size={30} color="#fff"/></Pressable>
+        </View></Pressable></Modal>
+
+    <Modal visible={pick==='surah'} transparent animationType="slide" onRequestClose={()=>setPick(null)}>
+      <View style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>
+        <Pressable onPress={()=>setPick(null)} style={{padding:14}}><Ionicons name="close" size={26} color={c.text}/></Pressable>
+        <FlatList data={CH} keyExtractor={x=>''+x.id} renderItem={({item})=>
+          <Pressable onPress={()=>{setPick(null);go(item.p);}} style={{flexDirection:'row-reverse',justifyContent:'space-between',padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
+            <Text style={{color:c.text,fontSize:17}}>{item.id}. {item.n}</Text><Text style={{color:c.sub}}>{item.v} آية · ص {item.p}</Text></Pressable>}/></View></Modal>
+
+    <Modal visible={pick==='page'} transparent animationType="fade" onRequestClose={()=>setPick(null)}>
+      <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.4)',justifyContent:'center',padding:30}]} onPress={()=>setPick(null)}>
+        <Pressable style={{backgroundColor:c.page,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:16}}>
+          <Text style={{color:c.text,textAlign:'right',fontSize:16}}>الانتقال إلى صفحة (1 – 604)</Text>
+          <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" autoFocus style={{marginVertical:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'center',fontSize:20}}/>
+          <Btn l="انتقال" f={()=>{const n=parseInt(pin,10);if(n>=1&&n<=604){setPick(null);go(n);}else note('أدخل رقماً من 1 إلى 604');}}/></Pressable></Pressable></Modal>
+
     <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>setSel(null)}>
-      <Pressable style={{flex:1}} onPress={()=>setSel(null)}/>
+      <View style={[L,{flex:1}]}><Pressable style={{flex:1}} onPress={()=>setSel(null)}/>
       {!!o&&<View style={{backgroundColor:c.page,borderTopWidth:2,borderColor:c.gold,maxHeight:'60%',padding:14}}>
         <Text style={{color:c.sub,textAlign:'right'}}>{CH[o.s-1].n} · آية {o.a}</Text>
         <ScrollView><Text style={{fontFamily:'Hafs',fontSize:24,color:c.text,textAlign:'right',marginVertical:8}}>{o.t}</Text>
-          <Text style={{color:c.sub,fontSize:15,textAlign:'left',writingDirection:'ltr'}}>{TR[key]}</Text>
+          <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text>
           <Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></ScrollView>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
           <Btn l="نسخ" f={()=>{Clipboard.setStringAsync(txt);note('تم النسخ');}}/>
           <Btn l="مشاركة" f={()=>Share.share({message:txt+'\nقُرّاء'})}/>
           <Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/>
-        </View></View>}
+        </View></View>}</View>
     </Modal>
   </View>;
 }

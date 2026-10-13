@@ -1,0 +1,224 @@
+import React,{useState,useEffect,useMemo,useRef} from 'react';
+import {View,Text,FlatList,Pressable,Modal,TextInput,useWindowDimensions,useColorScheme,StatusBar,Share,PanResponder,I18nManager,Animated,AppState} from 'react-native';
+import {useFonts} from 'expo-font';
+import {Ionicons} from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
+import * as Notifications from 'expo-notifications';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import PAGES from './pages.json';
+import META from './chapters.json';
+import TR from './trans.json';
+
+I18nManager.allowRTL(false);I18nManager.forceRTL(false);
+Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldShowBanner:true,shouldShowList:true,shouldPlaySound:false,shouldSetBadge:false})});
+const L={direction:'ltr'};
+const CH=META.c, MARK=/^[٠-٩]+$/;
+const norm=s=>s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/[ٱأإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+const AY=new Map();
+PAGES.forEach((pg,i)=>pg.forEach(l=>l.k==='a'&&l.w.forEach(([t,s,a])=>{
+  const k=s+':'+a;let o=AY.get(k);if(!o){o={s,a,p:i+1,t:''};AY.set(k,o);}
+  if(!MARK.test(t))o.t+=(o.t?' ':'')+t;})));
+const AYL=[...AY.values()];
+const NAMES={voice:'قرآني بصوتي',home:'الرئيسية',rec:'التسجيل',com:'المجتمعات',more:'المزيد',s:'البحث',b:'علاماتي المرجعية',streak:'الستريك'};
+const MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+const WD=['سبت','أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة'];
+const pad2=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+const back=(now,n)=>{const d=new Date(now);d.setDate(d.getDate()-n);return dstr(d);};
+function stats(days,now){
+  const set=new Set(days);const st=set.has(back(now,0))?0:set.has(back(now,1))?1:-1;
+  let cur=0;if(st>=0){let n=st;while(set.has(back(now,n)))n++;cur=n-st;}
+  const a=[...set].sort();let best=0,run=0,prev=null;
+  for(const x of a){const d=new Date(x+'T00:00:00');run=prev&&Math.round((d-prev)/864e5)===1?run+1:1;prev=d;if(run>best)best=run;}
+  return {cur,best,total:a.length,set};
+}
+
+function Line({l,fs,lh,sel,onTap,c}){
+  return <View style={{height:lh,justifyContent:'center'}}>
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} allowFontScaling={false} style={{fontFamily:'Hafs',fontSize:fs,paddingHorizontal:fs*0.12,paddingVertical:fs*0.1,textAlign:l.c?'center':'right',writingDirection:'rtl',color:c.text}}>
+      {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;
+        return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={()=>onTap(s,a)} style={{color:MARK.test(t)?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}
+    </Text></View>;}
+
+function Pg({p,w,h,sel,onTap,c}){
+  const lh0=Math.max(20,(h-78)/15),fs=Math.max(12,Math.min((w-58)/19,lh0/1.5,34)),lh=Math.min(lh0,fs*2.4);
+  const Dm=({st,s=16})=><View pointerEvents="none" style={[{position:'absolute',width:s,height:s,backgroundColor:c.band,borderWidth:2,borderColor:c.gold,transform:[{rotate:'45deg'}]},st]}><View style={{flex:1,margin:2,backgroundColor:c.gold}}/></View>;
+  return <View style={{flex:1,overflow:'hidden'}}>
+    <View style={{margin:8,borderWidth:2.5,borderColor:c.gold,padding:7,backgroundColor:c.band}}>
+      <View pointerEvents="none" style={{position:'absolute',top:1.5,left:1.5,right:1.5,bottom:1.5,borderWidth:1.5,borderStyle:'dotted',borderColor:c.gold}}/>
+      <View style={{borderWidth:1,borderColor:c.gold,padding:3,backgroundColor:c.page}}>
+        <View style={{borderWidth:1.5,borderColor:c.green,padding:6}}>
+        {PAGES[p-1].map((l,i)=>{
+          if(l.k==='s')return <View key={i} style={{height:lh,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.band,borderRadius:12,justifyContent:'center'}}>
+            <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs*1.1,color:'#F3DC8A'}}>سورة {CH[l.n-1].n}</Text></View>;
+          if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
+            <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
+          return <Line key={i} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c}/>;})}
+        </View>
+      </View>
+      <Dm st={{top:-12,left:-12}}/><Dm st={{top:-12,right:-12}}/><Dm st={{bottom:-12,left:-12}}/><Dm st={{bottom:-12,right:-12}}/>
+      <Dm s={11} st={{top:-9,left:'50%',marginLeft:-5}}/><Dm s={11} st={{bottom:-9,left:'50%',marginLeft:-5}}/>
+      <Dm s={11} st={{left:-9,top:'50%',marginTop:-5}}/><Dm s={11} st={{right:-9,top:'50%',marginTop:-5}}/>
+    </View>
+    <Text style={{textAlign:'center',color:c.sub,height:20}}>{p}</Text>
+  </View>;}
+
+export default function App(){
+  const [ok]=useFonts({Hafs:require('./Hafs.ttf')});
+  const dark=useColorScheme()==='dark',{width,height}=useWindowDimensions();
+  const c=dark?{bg:'#10130F',page:'#171B16',head:'#1F2A1F',band:'#1F4D36',text:'#EDEADF',sub:'#9A9A8E',green:'#8FD0A0',gold:'#D9B34A',sel:'#3A4A2A',bar:'#0B3B25'}
+              :{bg:'#FBF8EF',page:'#FFFDF7',head:'#EAF3DE',band:'#0F5132',text:'#1B1B18',sub:'#6B6B60',green:'#0F5132',gold:'#B8901F',sel:'#F6E7B0',bar:'#0F5132'};
+  const [view,setView]=useState('m'),[page,setPage]=useState(1),[sel,setSel]=useState(null),[marks,setMarks]=useState([]),[q,setQ]=useState(''),[ready,setReady]=useState(false),[toast,setToast]=useState('');
+  const [menu,setMenu]=useState(false),[fab,setFab]=useState(false),[pick,setPick]=useState(null),[pin,setPin]=useState('');
+  const [chrome,setChrome]=useState(true),[ph,setPh]=useState(height-300),[days,setDays]=useState([]),[now,setNow]=useState(Date.now());
+  const api=useRef({}),idle=useRef(null),daysRef=useRef([]);
+  const poke=()=>{setChrome(true);clearTimeout(idle.current);idle.current=setTimeout(()=>setChrome(false),5000);};
+  useEffect(()=>{poke();return()=>clearTimeout(idle.current);},[]);
+  useEffect(()=>{(async()=>{
+    try{const p=await AsyncStorage.getItem('last');if(p)setPage(+p);const m=await AsyncStorage.getItem('marks');if(m)setMarks(JSON.parse(m));
+      const d=await AsyncStorage.getItem('days');if(d){daysRef.current=JSON.parse(d);setDays(daysRef.current);}}catch(e){}
+    setReady(true);})();
+    const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
+  const saveMarks=m=>{setMarks(m);AsyncStorage.setItem('marks',JSON.stringify(m)).catch(()=>{});};
+  const go=(p,s)=>{p=Math.max(1,Math.min(604,p));setPage(p);setSel(s||null);setView('m');AsyncStorage.setItem('last',''+p).catch(()=>{});};
+  const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
+  const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
+  useEffect(()=>{if(view!=='m')return;const t=setTimeout(()=>{if(AppState.currentState==='active')markToday();},30000);return()=>clearTimeout(t);},[page,view]);
+  const S=useMemo(()=>stats(days,now),[days,now]);
+  const today=S.set.has(dstr(new Date(now)));
+  const endDay=new Date(now);endDay.setHours(24,0,0,0);
+  const hourLeft=!today&&S.cur>0&&(endDay-now)/36e5<=1;
+  useEffect(()=>{(async()=>{try{await Notifications.cancelAllScheduledNotificationsAsync();
+    if(today||S.cur===0)return;const t=new Date();t.setHours(23,0,0,0);if(t<=new Date())return;
+    const p=await Notifications.requestPermissionsAsync();if(!p.granted)return;
+    await Notifications.scheduleNotificationAsync({content:{title:'قُرّاء',body:'باقي ساعة على نهاية اليوم. افتح المصحف قبل أن تنطفئ شعلتك'},trigger:{type:'date',date:t}});}catch(e){}})();},[today,S.cur]);
+  const x=useRef(new Animated.Value(0)).current;
+  api.current={page,go,w:width};
+  const fin=(to,d)=>{const a=api.current;Animated.timing(x,{toValue:to,duration:200,useNativeDriver:true}).start(()=>{a.go(a.page+d);requestAnimationFrame(()=>x.setValue(0));});};
+  const backTo=()=>Animated.spring(x,{toValue:0,useNativeDriver:true}).start();
+  const pan=useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture:(e,g)=>Math.abs(g.dx)>8&&Math.abs(g.dx)>Math.abs(g.dy)*1.2,
+    onPanResponderTerminationRequest:()=>false,
+    onPanResponderMove:(e,g)=>{const a=api.current;x.setValue((g.dx>0&&a.page>=604)||(g.dx<0&&a.page<=1)?g.dx*0.25:g.dx);},
+    onPanResponderRelease:(e,g)=>{const a=api.current,W=a.w;
+      if((g.dx>W*0.18||g.vx>0.4)&&g.dx>0&&a.page<604)fin(W,1);
+      else if((g.dx<-W*0.18||g.vx<-0.4)&&g.dx<0&&a.page>1)fin(-W,-1);
+      else backTo();},
+    onPanResponderTerminate:()=>backTo()})).current;
+  const first=PAGES[page-1].find(l=>l.k==='a'),sn=first?first.w[0][1]:PAGES[page-1][0].n;
+  const cj=META.j.filter(y=>y.p<=page).length||1;
+  const pm=marks.find(m=>m.page===page&&!m.a);
+  const togglePage=()=>{saveMarks(pm?marks.filter(m=>m!==pm):[...marks,{page,t:'سورة '+CH[sn-1].n,time:Date.now()}]);note(pm?'أُزيلت العلامة':'أُضيفت العلامة');};
+  const res=useMemo(()=>{const n=norm(q.trim());if(n.length<2)return[];const r=[];for(const o of AYL){if(norm(o.t).includes(n)){r.push(o);if(r.length>=50)break;}}return r;},[q]);
+  if(!ok||!ready)return <View style={{flex:1,backgroundColor:c.bg}}/>;
+  const o=sel&&AY.get(sel.s+':'+sel.a),key=sel&&sel.s+':'+sel.a;
+  const txt=o&&o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']';
+  const mush=view==='m'||view==='s'||view==='b';
+  const show=view!=='m'||chrome;
+  const flame=today?'#FF7A00':S.cur>0?'#FF9A3D':'#9AA09A';
+  const Chip=({l,f})=><Pressable onPress={f} style={{flexDirection:'row-reverse',alignItems:'center',backgroundColor:c.head,borderRadius:16,borderWidth:0.5,borderColor:c.gold,paddingVertical:7,paddingHorizontal:12}}>
+    <Text style={{color:c.green,fontSize:14,marginLeft:4}}>{l}</Text><Ionicons name="chevron-down" size={14} color={c.green}/></Pressable>;
+  const Tab=({k,l,ic,v})=>{const on=(v||k)===view||(k==='m'&&mush);
+    return <Pressable onPress={()=>setView(v||k)} style={{alignItems:'center',width:64,paddingVertical:4,borderRadius:16,borderWidth:1.5,borderColor:on?c.green:'transparent',backgroundColor:on?c.head:'transparent'}}>
+    <Ionicons name={ic} size={22} color={on?c.green:c.sub}/><Text style={{fontSize:11,color:on?c.green:c.sub}}>{l}</Text></Pressable>;};
+  const Item=({ic,t,sub,f})=><Pressable onPress={()=>{setMenu(false);f();}} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:10}}>
+    <View style={{width:42,height:42,borderRadius:21,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name={ic} size={20} color="#F3DC8A"/></View>
+    <View style={{flex:1,marginHorizontal:10}}><Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{t}</Text><Text style={{color:c.sub,fontSize:12,textAlign:'right'}}>{sub}</Text></View>
+    <Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>;
+  const Btn=({l,f})=><Pressable onPress={f} style={{padding:10}}><Text style={{color:c.green,fontSize:15}}>{l}</Text></Pressable>;
+  const Opt=({ic,t,f})=><Pressable onPress={f} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6,paddingHorizontal:8}}>
+    <View style={{width:58,height:58,borderRadius:29,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name={ic} size={28} color="#F3DC8A"/></View>
+    <Text style={{color:c.text,fontSize:17,marginHorizontal:12}}>{t}</Text></Pressable>;
+  const Streak=()=>{const d=new Date(now),y=d.getFullYear(),m=d.getMonth(),off=(new Date(y,m,1).getDay()+1)%7,n=new Date(y,m+1,0).getDate();
+    const cells=[...Array(off).fill(null),...Array.from({length:n},(_,i)=>i+1)];while(cells.length%7)cells.push(null);
+    const rows=[];for(let i=0;i<cells.length;i+=7)rows.push(cells.slice(i,i+7));
+    const Row=({a,b})=><View style={{flexDirection:'row-reverse',justifyContent:'space-between',paddingVertical:8,borderBottomWidth:0.5,borderColor:c.sub}}><Text style={{color:c.text,fontSize:16}}>{a}</Text><Text style={{color:c.green,fontSize:16}}>{b}</Text></View>;
+    return <View style={{flex:1,padding:16}}>
+      <View style={{alignItems:'center',marginBottom:12}}><Ionicons name="flame" size={64} color={flame}/><Text style={{color:c.text,fontSize:34,fontWeight:'bold'}}>{S.cur}</Text>
+        <Text style={{color:c.sub}}>{today?'أحسنت، قرأت اليوم':S.cur>0?'اقرأ اليوم لتحافظ على الشعلة':'ابدأ اليوم سلسلة جديدة'}</Text></View>
+      <Row a="السلسلة الحالية" b={S.cur+' يوم'}/><Row a="أطول سلسلة" b={S.best+' يوم'}/><Row a="إجمالي أيام القراءة" b={S.total+' يوم'}/>
+      <Text style={{color:c.text,textAlign:'center',marginTop:14,fontSize:16}}>{MONTHS[m]} {y}</Text>
+      <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:8}}>{WD.map(w=><Text key={w} style={{width:'14%',textAlign:'center',color:c.sub,fontSize:11}}>{w}</Text>)}</View>
+      {rows.map((r,i)=><View key={i} style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:6}}>{r.map((v,j)=>{const mk=v&&S.set.has(y+'-'+pad2(m+1)+'-'+pad2(v));
+        return <View key={j} style={{width:'14%',alignItems:'center'}}>{v?<View style={{width:30,height:30,borderRadius:15,alignItems:'center',justifyContent:'center',backgroundColor:mk?'#FF7A00':'transparent'}}><Text style={{color:mk?'#fff':c.text}}>{v}</Text></View>:null}</View>;})}</View>)}
+      <Text style={{color:c.sub,fontSize:12,textAlign:'center',marginTop:16}}>يُحسب اليوم عند البقاء 30 ثانية على صفحة من المصحف</Text></View>;};
+  return <View onTouchStart={poke} style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>
+    <StatusBar barStyle="light-content"/>
+    {show&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,paddingVertical:12,backgroundColor:c.bar}}>
+      <Pressable onPress={()=>setMenu(true)} hitSlop={10}><Ionicons name="menu" size={28} color="#fff"/></Pressable>
+      <Text style={{color:'#E8C766',fontSize:22,fontFamily:'Hafs'}}>{view==='m'?'قُرّاء':NAMES[view]}</Text>
+      <Pressable onPress={()=>setView('streak')} hitSlop={10} style={{flexDirection:'row',alignItems:'center',minWidth:28}}>
+        {hourLeft&&<Ionicons name="time" size={18} color="#fff" style={{marginRight:2}}/>}
+        <Text style={{color:'#fff',fontSize:16,marginRight:2}}>{S.cur}</Text><Ionicons name="flame" size={26} color={flame}/></Pressable>
+    </View>}
+    {view==='m'&&<View style={{flexDirection:'row-reverse',justifyContent:'space-around',padding:8,backgroundColor:c.page,borderBottomWidth:0.5,borderColor:c.gold}}>
+      <Chip l={'الصفحة '+page} f={()=>{setPin('');setPick('page');}}/><Chip l={'سورة '+CH[sn-1].n} f={()=>setPick('surah')}/><Chip l={'الجزء '+cj} f={()=>setPick('juz')}/>
+    </View>}
+    <View style={{flex:1,overflow:'hidden'}} onLayout={e=>setPh(e.nativeEvent.layout.height)} {...(view==='m'?pan.panHandlers:{})}>
+      {view==='m'&&<Animated.View style={{flex:1,transform:[{translateX:x}]}}>
+        {[page+1,page,page-1].filter(p=>p>=1&&p<=604).map(p=><View key={p} style={{position:'absolute',top:0,bottom:0,width,left:(page-p)*width}}>
+          <Pg p={p} w={width} h={ph} sel={sel&&AY.get(sel.s+':'+sel.a).p===p?sel:null} onTap={(s,a)=>setSel({s,a})} c={c}/></View>)}
+      </Animated.View>}
+      {view==='s'&&<View style={{flex:1}}>
+        <TextInput value={q} onChangeText={setQ} placeholder="ابحث بكلمة أو عبارة" placeholderTextColor={c.sub} style={{margin:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'right',fontSize:16}}/>
+        <FlatList data={res} keyExtractor={y=>y.s+':'+y.a} ListEmptyComponent={q.trim().length>1?<Text style={{color:c.sub,textAlign:'center',margin:20}}>لا توجد نتائج</Text>:null}
+          renderItem={({item})=><Pressable onPress={()=>go(item.p,{s:item.s,a:item.a})} style={{padding:12,borderBottomWidth:0.5,borderColor:c.sub}}>
+            <Text style={{fontFamily:'Hafs',fontSize:20,color:c.text,textAlign:'right'}} numberOfLines={2}>{item.t}</Text>
+            <Text style={{color:c.sub,textAlign:'right'}}>{CH[item.s-1].n} · آية {item.a} · صفحة {item.p}</Text></Pressable>}/></View>}
+      {view==='b'&&<FlatList data={marks} keyExtractor={y=>''+y.time} ListEmptyComponent={<Text style={{color:c.sub,textAlign:'center',margin:20}}>لا توجد علامات بعد</Text>}
+        renderItem={({item})=><Pressable onPress={()=>go(item.page,item.a?{s:item.s,a:item.a}:null)} onLongPress={()=>{saveMarks(marks.filter(m=>m!==item));note('حُذفت العلامة');}} style={{padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
+          <Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{item.t}{item.a?' · آية '+item.a:''} · صفحة {item.page}</Text></Pressable>}/>}
+      {view==='streak'&&<Streak/>}
+      {!mush&&view!=='streak'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
+        <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
+        <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
+    </View>
+    {show&&<View style={{height:84}}>
+      <View style={{position:'absolute',left:12,right:12,bottom:8,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
+        <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="المزيد" ic="ellipsis-horizontal"/></View>
+      <Pressable onPress={()=>setView('rec')} onLongPress={()=>setFab(true)} delayLongPress={2000} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:31,backgroundColor:c.band,borderWidth:3,borderColor:(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
+        <Ionicons name="mic" size={30} color="#fff"/></Pressable></View>}
+    {!!toast&&<View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
+
+    <Modal visible={menu} transparent animationType="fade" onRequestClose={()=>setMenu(false)}>
+      <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.4)'}]} onPress={()=>setMenu(false)}>
+        <View style={{position:'absolute',left:12,top:(StatusBar.currentHeight||30)+52,width:'78%',backgroundColor:c.page,borderRadius:18,borderWidth:1,borderColor:c.gold,paddingHorizontal:14,paddingVertical:6,elevation:10}}>
+          <Item ic="search" t="البحث" sub="البحث عن آية أو كلمة" f={()=>setView('s')}/>
+          <Item ic="bookmark-outline" t="إضافة علامة مرجعية" sub="حفظ موضع القراءة الحالي" f={()=>{setView('m');togglePage();}}/>
+          <Item ic="bookmarks-outline" t="علاماتي المرجعية" sub="عرض العلامات المحفوظة" f={()=>setView('b')}/>
+        </View></Pressable></Modal>
+
+    <Modal visible={fab} transparent animationType="fade" onRequestClose={()=>setFab(false)}>
+      <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.45)',justifyContent:'flex-end',alignItems:'center',paddingBottom:100}]} onPress={()=>setFab(false)}>
+        <View style={{backgroundColor:c.page,borderRadius:40,borderWidth:1.5,borderColor:c.gold,padding:10,alignItems:'center'}}>
+          <Opt ic="mic" t="تسجيل" f={()=>{setFab(false);setView('rec');}}/><Opt ic="play" t="استماع بصوتي" f={()=>{setFab(false);setView('voice');}}/>
+          <Pressable onPress={()=>setFab(false)} style={{width:58,height:58,borderRadius:29,backgroundColor:'#B3261E',alignItems:'center',justifyContent:'center',marginTop:8}}><Ionicons name="close" size={30} color="#fff"/></Pressable>
+        </View></Pressable></Modal>
+
+    <Modal visible={pick==='juz'||pick==='surah'} transparent animationType="slide" onRequestClose={()=>setPick(null)}>
+      <View style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>
+        <Pressable onPress={()=>setPick(null)} style={{padding:14}}><Ionicons name="close" size={26} color={c.text}/></Pressable>
+        <FlatList data={pick==='juz'?META.j:CH} keyExtractor={y=>''+(y.n&&pick==='juz'?y.n:y.id)} renderItem={({item})=>
+          <Pressable onPress={()=>{setPick(null);go(item.p);}} style={{flexDirection:'row-reverse',justifyContent:'space-between',padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
+            <Text style={{color:c.text,fontSize:17}}>{pick==='juz'?'الجزء '+item.n:item.id+'. '+item.n}</Text>
+            <Text style={{color:c.sub}}>{pick==='juz'?CH[item.s-1].n+' · آية '+item.a+' · ص '+item.p:item.v+' آية · ص '+item.p}</Text></Pressable>}/></View></Modal>
+
+    <Modal visible={pick==='page'} transparent animationType="fade" onRequestClose={()=>setPick(null)}>
+      <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.4)',justifyContent:'center',padding:30}]} onPress={()=>setPick(null)}>
+        <Pressable style={{backgroundColor:c.page,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:16}}>
+          <Text style={{color:c.text,textAlign:'right',fontSize:16}}>الانتقال إلى صفحة (1 – 604)</Text>
+          <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" autoFocus style={{marginVertical:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'center',fontSize:20}}/>
+          <Btn l="انتقال" f={()=>{const n=parseInt(pin,10);if(n>=1&&n<=604){setPick(null);go(n);}else note('أدخل رقماً من 1 إلى 604');}}/></Pressable></Pressable></Modal>
+
+    <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>setSel(null)}>
+      <View style={[L,{flex:1}]}><Pressable style={{flex:1}} onPress={()=>setSel(null)}/>
+      {!!o&&<View style={{backgroundColor:c.page,borderTopWidth:2,borderColor:c.gold,maxHeight:'60%',padding:14}}>
+        <Text style={{color:c.sub,textAlign:'right'}}>{CH[o.s-1].n} · آية {o.a}</Text>
+        <FlatList data={[0]} keyExtractor={()=>'k'} renderItem={()=><View><Text style={{fontFamily:'Hafs',fontSize:24,color:c.text,textAlign:'right',marginVertical:8}}>{o.t}</Text>
+          <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text><Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></View>}/>
+        <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
+          <Btn l="نسخ" f={()=>{Clipboard.setStringAsync(txt);note('تم النسخ');}}/><Btn l="مشاركة" f={()=>Share.share({message:txt+'\nقُرّاء'})}/>
+          <Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
+    </Modal>
+  </View>;
+}

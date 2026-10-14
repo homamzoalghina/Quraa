@@ -3,6 +3,8 @@ import {View,Text,Image,ScrollView,FlatList,Pressable,Modal,TextInput,useWindowD
 import {useFonts} from 'expo-font';
 import {Ionicons} from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import {captureRef} from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PAGES from './pages.json';
@@ -42,7 +44,7 @@ function Line({l,fs,lh,sel,onTap,c,aw}){
     <View style={{position:'absolute',top:0,right:l.c&&nw?(aw-nw)/2:0,width:3000,height:lh,justifyContent:'center'}}>
       <Text numberOfLines={1} allowFontScaling={false} onLayout={e=>{const x=e.nativeEvent.layout.width;if(!nw)setNw(x);}} style={{alignSelf:'flex-end',fontFamily:'Hafs',fontSize:fs,paddingHorizontal:fs*0.12,paddingVertical:fs*0.1,writingDirection:'rtl',color:c.text,opacity:nw?1:0,transform:[{scaleX:sx},{scaleY:sy}],transformOrigin:'right center'}}>
         {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;
-          return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={()=>onTap(s,a,MARK.test(t))} style={{color:MARK.test(t)?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}
+          return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={MARK.test(t)?()=>onTap(s,a,true):undefined} style={{color:MARK.test(t)?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}
       </Text></View></View>;}
 
 function Pg({p,w,h,sel,onTap,c}){
@@ -59,7 +61,7 @@ function Pg({p,w,h,sel,onTap,c}){
             <View style={{flex:1,borderWidth:2,borderColor:c.gold,borderRadius:14,backgroundColor:c.band,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14}}>
               <View pointerEvents="none" style={{position:'absolute',top:2,left:2,right:2,bottom:2,borderWidth:1,borderColor:c.gold,borderRadius:11,opacity:0.7}}/>
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{'ترتيبها '+ch.id}</Text>
-              <Text style={{fontFamily:'Hafs',fontSize:fs*1.05,color:'#F3DC8A',includeFontPadding:false,marginTop:-fs*0.25}}>سورة {SN(l.n)}</Text>
+              <Text style={ch.h?{fontFamily:'SurahHdr',fontSize:fs*1.6,color:'#F3DC8A',includeFontPadding:false}:{fontFamily:'Hafs',fontSize:fs*1.05,color:'#F3DC8A',includeFontPadding:false,marginTop:-fs*0.25}}>{ch.h||SN(l.n)}</Text>
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
             <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
@@ -81,8 +83,27 @@ function Splash(){
       <Animated.View style={{height:'100%',width:a.interpolate({inputRange:[0,1],outputRange:['0%','100%']}),backgroundColor:'#F0C95A',borderRadius:bh/2}}/></View>
   </View>;}
 
+function ShareCard({o}){
+  const ch=CH[o.s-1];
+  return <View style={{width:720,backgroundColor:'#FFFDF7',padding:24}}>
+    <View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:0,bottom:0,alignItems:'center',justifyContent:'center'}}>
+      <Text style={{fontSize:170,fontWeight:'bold',color:'#B8901F',opacity:0.1,transform:[{rotate:'-30deg'}]}}>Qura</Text></View>
+    <View style={{borderWidth:4,borderColor:'#B8901F',padding:14}}>
+      <View style={{borderWidth:2,borderColor:'#0F5132',padding:18,alignItems:'center'}}>
+        <View style={{flexDirection:'row-reverse',alignItems:'center',alignSelf:'stretch',justifyContent:'space-between',marginBottom:16}}>
+          <Image source={require('./icon.png')} style={{width:64,height:64,borderRadius:14}}/>
+          <Text style={{fontFamily:'Hafs',fontSize:34,color:'#0F5132'}}>قُرّاء</Text></View>
+        <View style={{alignSelf:'stretch',height:90,borderRadius:16,borderWidth:2.5,borderColor:'#B8901F',backgroundColor:'#0F5132',alignItems:'center',justifyContent:'center'}}>
+          {ch.h?<Text style={{fontFamily:'SurahHdr',fontSize:60,color:'#F3DC8A',includeFontPadding:false}}>{ch.h}</Text>
+            :<Text style={{fontFamily:'Hafs',fontSize:40,color:'#F3DC8A'}}>سورة {ch.n}</Text>}</View>
+        <View style={{marginTop:24,marginBottom:18,alignSelf:'stretch'}}>
+          <Text style={{fontFamily:'Hafs',fontSize:34,lineHeight:66,color:'#1B1B18',textAlign:'center',writingDirection:'rtl'}}>{o.t+' ﴿'+o.a+'﴾'}</Text></View>
+        <Text style={{color:'#6B6B60',fontSize:20}}>{ch.n+' · آية '+o.a}</Text>
+      </View></View>
+  </View>;}
+
 export default function App(){
-  const [ok]=useFonts({Hafs:require('./Hafs.ttf')});
+  const [ok]=useFonts({Hafs:require('./Hafs.ttf'),SurahHdr:require('./SurahHdr.ttf')});
   const dark=useColorScheme()==='dark',{width,height}=useWindowDimensions();
   const c=dark?{bg:'#10130F',page:'#171B16',head:'#1F2A1F',band:'#1F4D36',text:'#EDEADF',sub:'#9A9A8E',green:'#8FD0A0',gold:'#D9B34A',sel:'#3A4A2A',bar:'#0B3B25'}
               :{bg:'#FBF8EF',page:'#FFFDF7',head:'#EAF3DE',band:'#0F5132',text:'#1B1B18',sub:'#6B6B60',green:'#0F5132',gold:'#B8901F',sel:'#F6E7B0',bar:'#0F5132'};
@@ -100,9 +121,11 @@ export default function App(){
     const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
   const saveMarks=m=>{setMarks(m);AsyncStorage.setItem('marks',JSON.stringify(m)).catch(()=>{});};
   const go=(p,s)=>{p=Math.max(1,Math.min(604,p));setPage(p);setHl(s||null);setSel(null);setView('m');AsyncStorage.setItem('last',''+p).catch(()=>{});};
-  const onTap=(s,a,m)=>{setHl({s,a});if(m)setSel({s,a});};
+  const onTap=(s,a,m)=>{if(m){setHl({s,a});setSel({s,a});}};
   const addHist=t=>{if(t.length<2)return;const h=[t,...hist.filter(x=>x!==t)].slice(0,12);setHist(h);AsyncStorage.setItem('hist',JSON.stringify(h)).catch(()=>{});};
   const toggleWt=()=>{const v=!wt;setWt(v);AsyncStorage.setItem('wt',v?'1':'0').catch(()=>{});};
+  const shotRef=useRef(null),[shotO,setShotO]=useState(null);
+  const shareImg=async oo=>{setShotO(oo);await new Promise(r=>setTimeout(r,300));try{const uri=await captureRef(shotRef,{format:'png',quality:1,result:'tmpfile'});await Sharing.shareAsync(uri,{mimeType:'image/png',dialogTitle:'مشاركة الآية'});}catch(e){note('تعذّرت المشاركة');}setShotO(null);};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
   const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
   useEffect(()=>{if(view!=='m')return;const t=setTimeout(()=>{if(AppState.currentState==='active')markToday();},60000);return()=>clearTimeout(t);},[page,view]);
@@ -174,7 +197,7 @@ export default function App(){
         <Text style={{color:'#fff',fontSize:16,marginRight:2}}>{S.cur}</Text><Ionicons name="flame" size={26} color={flame}/></Pressable>
     </View>
     {view==='m'&&<View style={{flexDirection:'row-reverse',justifyContent:'space-around',padding:8,backgroundColor:c.page,borderBottomWidth:0.5,borderColor:c.gold}}>
-      <Chip l={'الصفحة '+page} f={()=>{setPin('');setPick('page');}}/><Chip fam="Hafs" l={'سورة '+SN(sn)} f={()=>setPick('surah')}/><Chip l={'الجزء '+cj} f={()=>setPick('juz')}/>
+      <Chip l={'الصفحة '+page} f={()=>{setPin('');setPick('page');}}/><Chip fam={CH[sn-1].h?'SurahHdr':'Hafs'} l={CH[sn-1].h||('سورة '+SN(sn))} f={()=>setPick('surah')}/><Chip l={'الجزء '+cj} f={()=>setPick('juz')}/>
       <Pressable onPress={()=>setMenu(true)} hitSlop={8} style={{padding:4}}><Ionicons name="menu" size={28} color={c.green}/></Pressable>
     </View>}
     <View style={{flex:1,overflow:'hidden'}} onLayout={e=>setPh(e.nativeEvent.layout.height)} {...(view==='m'?pan.panHandlers:{})}>
@@ -235,6 +258,8 @@ export default function App(){
           <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" autoFocus style={{marginVertical:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'center',fontSize:20}}/>
           <Btn l="انتقال" f={()=>{const n=parseInt(pin,10);if(n>=1&&n<=604){setPick(null);go(n);}else note('أدخل رقماً من 1 إلى 604');}}/></Pressable></Pressable></Modal>
 
+    {!!shotO&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}><ShareCard o={shotO}/></View>}
+
     <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>setSel(null)}>
       <View style={[L,{flex:1}]}><Pressable style={{flex:1}} onPress={()=>setSel(null)}/>
       {!!o&&<View style={{backgroundColor:c.page,borderTopWidth:2,borderColor:c.gold,maxHeight:'60%',padding:14}}>
@@ -243,7 +268,7 @@ export default function App(){
           <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text><Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></View>}/>
         <Pressable onPress={toggleWt} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6}}><Ionicons name={wt?'checkbox':'square-outline'} size={22} color={c.green}/><Text style={{color:c.text,marginHorizontal:8}}>نسخ ومشاركة مع الترجمة</Text></Pressable>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
-          <Btn l="نسخ" f={()=>{Clipboard.setStringAsync(txt);note('تم النسخ');}}/><Btn l="مشاركة" f={()=>Share.share({message:txt+'\nقُرّاء'})}/>
+          <Btn l="نسخ" f={()=>{Clipboard.setStringAsync(txt);note('تم النسخ');}}/><Btn l="صورة" f={()=>shareImg(o)}/><Btn l="مشاركة" f={()=>Share.share({message:txt+'\nقُرّاء'})}/>
           <Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
   </View>;

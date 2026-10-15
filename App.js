@@ -142,7 +142,7 @@ export default function App(){
   const toggleWt=()=>{const v=!wt;setWt(v);AsyncStorage.setItem('wt',v?'1':'0').catch(()=>{});};
   const shotRef=useRef(null),[shot,setShot]=useState(null),[wx,setWx]=useState(false);
   const sendShot=async(sh,msg)=>{setShot(sh);await new Promise(r=>setTimeout(r,sh.p?1300:500));
-    try{const b64=await captureRef(shotRef,{format:'png',quality:1,result:'base64'});await RNShare.open({url:'data:image/png;base64,'+b64,type:'image/png',message:msg||undefined,failOnCancel:false});}catch(e){note('تعذّرت المشاركة');}
+    try{const uri=await captureRef(shotRef,{format:'png',quality:1,result:'tmpfile'});await RNShare.open({url:uri.startsWith('file://')?uri:'file://'+uri,type:'image/png',message:msg||undefined,failOnCancel:false});}catch(e){note('تعذّرت المشاركة: '+(e&&e.message?e.message:''));}
     setShot(null);};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
   const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};

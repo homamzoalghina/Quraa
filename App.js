@@ -100,11 +100,11 @@ function ShareCard({o,wi}){
     <View style={{borderWidth:4,borderColor:'#B8901F',padding:14}}>
       <View style={{borderWidth:2,borderColor:'#0F5132',padding:18}}>
         <Mark/>
-        <View style={{flexDirection:'row-reverse',alignSelf:'stretch',justifyContent:'space-between',alignItems:'flex-start'}}><Brand/></View>
         <Band ch={ch}/>
         <Text style={{fontFamily:'Hafs',fontSize:34,lineHeight:68,color:'#1B1B18',textAlign:'center',writingDirection:'rtl',marginTop:24}}>{fullTxt(o.s+':'+o.a)}</Text>
         {wi&&TR[o.s+':'+o.a]?<Text style={{fontSize:20,lineHeight:30,color:'#444',textAlign:'left',marginTop:12}}>{TR[o.s+':'+o.a]}</Text>:null}
         <Text style={{color:'#6B6B60',fontSize:20,textAlign:'center',marginTop:14}}>{ch.n+' · آية '+o.a}</Text>
+        <View style={{flexDirection:'row-reverse',alignSelf:'stretch',justifyContent:'flex-start',marginTop:10}}><Brand/></View>
       </View></View></View>;}
 function PageCard({p}){
   const cnt={};PAGES[p-1].forEach(l=>{if(l.k==='a'){const z=l.w[0][1];cnt[z]=(cnt[z]||0)+1;}});
@@ -142,7 +142,7 @@ export default function App(){
   const toggleWt=()=>{const v=!wt;setWt(v);AsyncStorage.setItem('wt',v?'1':'0').catch(()=>{});};
   const shotRef=useRef(null),[shot,setShot]=useState(null),[wx,setWx]=useState(false);
   const sendShot=async(sh,msg)=>{setShot(sh);await new Promise(r=>setTimeout(r,sh.p?1300:500));
-    try{const uri=await captureRef(shotRef,{format:'png',quality:1,result:'tmpfile'});await RNShare.open({url:uri.startsWith('file://')?uri:'file://'+uri,type:'image/png',message:msg||undefined,failOnCancel:false});}catch(e){note('تعذّرت المشاركة: '+(e&&e.message?e.message:''));}
+    try{const uri=await captureRef(shotRef,{format:'png',quality:1,result:'tmpfile',width:sh.p?2160:1440});await RNShare.open({url:uri.startsWith('file://')?uri:'file://'+uri,type:'image/png',message:msg||undefined,failOnCancel:false});}catch(e){note('تعذّرت المشاركة: '+(e&&e.message?e.message:''));}
     setShot(null);};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
   const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};

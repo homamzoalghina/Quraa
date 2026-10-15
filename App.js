@@ -39,10 +39,10 @@ function stats(days,now){
 function Line({l,fs,lh,sel,onTap,c,aw}){
   const [nw,setNw]=useState(0);
   let sx=1,sy=1;
-  if(nw&&!l.c){sx=Math.min(aw/nw,1.4);if(sx<0.85)sy=sx/0.85;}
+  if(nw&&!l.c){sx=nw>aw?aw/nw:Math.min(aw*0.95/nw,1.25);}
   return <View style={{height:lh}}>
     <View style={{position:'absolute',top:0,right:l.c&&nw?(aw-nw)/2:0,width:3000,height:lh,justifyContent:'center'}}>
-      <Text numberOfLines={1} allowFontScaling={false} onLayout={e=>{const x=e.nativeEvent.layout.width;if(!nw)setNw(x);}} style={{alignSelf:'flex-end',fontFamily:'Hafs',fontSize:fs,paddingHorizontal:fs*0.12,paddingVertical:fs*0.1,writingDirection:'rtl',color:c.text,opacity:nw?1:0,transform:[{scaleX:sx},{scaleY:sy}],transformOrigin:'right center'}}>
+      <Text numberOfLines={1} allowFontScaling={false} onLayout={e=>{const x=e.nativeEvent.layout.width;if(!nw)setNw(x);}} style={{alignSelf:'flex-end',fontFamily:'Hafs',fontSize:fs,paddingHorizontal:fs*0.35,paddingVertical:fs*0.12,writingDirection:'rtl',color:c.text,opacity:nw?1:0,transform:[{scaleX:sx},{scaleY:sy}],transformOrigin:'right center'}}>
         {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;
           return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={MARK.test(t)?()=>onTap(s,a,true):undefined} style={{color:MARK.test(t)?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}
       </Text></View></View>;}

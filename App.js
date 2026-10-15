@@ -4,7 +4,7 @@ import {useFonts} from 'expo-font';
 import {Ionicons} from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import {captureRef} from 'react-native-view-shot';
-import * as Sharing from 'expo-sharing';
+import RNShare from 'react-native-share';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PAGES from './pages.json';
@@ -61,11 +61,11 @@ function Pg({p,w,h,sel,onTap,c}){
             <View style={{flex:1,borderWidth:2,borderColor:c.gold,borderRadius:14,backgroundColor:c.band,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14}}>
               <View pointerEvents="none" style={{position:'absolute',top:2,left:2,right:2,bottom:2,borderWidth:1,borderColor:c.gold,borderRadius:11,opacity:0.7}}/>
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{'ترتيبها '+ch.id}</Text>
-              <Text style={ch.h?{fontFamily:'SurahHdr',fontSize:fs*1.6,color:'#F3DC8A',includeFontPadding:false}:{fontFamily:'Hafs',fontSize:fs*1.05,color:'#F3DC8A',includeFontPadding:false,marginTop:-fs*0.25}}>{ch.h||SN(l.n)}</Text>
+              <Text style={ch.h?{fontFamily:'SurahHdr',fontSize:fs*1.6,color:'#F3DC8A',includeFontPadding:false}:{fontFamily:'Hafs',fontSize:fs*1.05,color:'#F3DC8A',includeFontPadding:false,marginTop:-fs*0.25}}>{ch.h||('سورة '+SN(l.n))}</Text>
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
             <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
-          return <Line key={i+'-'+Math.round(fs)} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-60}/>;})}
+          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-60}/>;})}
         </View>
       </View>
     </View>
@@ -83,24 +83,40 @@ function Splash(){
       <Animated.View style={{height:'100%',width:a.interpolate({inputRange:[0,1],outputRange:['0%','100%']}),backgroundColor:'#F0C95A',borderRadius:bh/2}}/></View>
   </View>;}
 
-function ShareCard({o}){
+const FULL=new Map();PAGES.forEach(pg=>pg.forEach(l=>l.k==='a'&&l.w.forEach(([t,s,a])=>{const k=s+':'+a;if(!FULL.has(k))FULL.set(k,[]);FULL.get(k).push(t);})));
+const fullTxt=k=>(FULL.get(k)||[]).join(' ');
+const CL={bg:'#FBF8EF',page:'#FFFDF7',head:'#EAF3DE',band:'#0F5132',text:'#1B1B18',sub:'#6B6B60',green:'#0F5132',gold:'#B8901F',sel:'#F6E7B0',bar:'#0F5132'};
+const ARD=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[+d]);
+const Mark=()=><View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:0,bottom:0,alignItems:'center',justifyContent:'center'}}>
+  <Text style={{fontSize:120,fontWeight:'bold',color:'#B8901F',opacity:0.22,transform:[{rotate:'-25deg'}]}}>Qurraa</Text></View>;
+const Brand=()=><View style={{alignItems:'center',justifyContent:'center',marginTop:0}}>
+  <Image source={require('./icon.png')} style={{width:72,height:72,borderRadius:16}}/>
+  <Text style={{fontSize:26,fontWeight:'bold',color:'#0F5132',marginTop:4,letterSpacing:1}}>Qurraa</Text></View>;
+function Band({ch,fs}){return <View style={{alignSelf:'stretch',height:90,borderRadius:16,borderWidth:2.5,borderColor:'#B8901F',backgroundColor:'#0F5132',alignItems:'center',justifyContent:'center'}}>
+  {ch.h?<Text style={{fontFamily:'SurahHdr',fontSize:60,color:'#F3DC8A',includeFontPadding:false}}>{ch.h}</Text>:<Text style={{fontFamily:'Hafs',fontSize:40,color:'#F3DC8A'}}>سورة {ch.n}</Text>}</View>;}
+function ShareCard({o,wi}){
   const ch=CH[o.s-1];
   return <View style={{width:720,backgroundColor:'#FFFDF7',padding:24}}>
-    <View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:0,bottom:0,alignItems:'center',justifyContent:'center'}}>
-      <Text style={{fontSize:170,fontWeight:'bold',color:'#B8901F',opacity:0.1,transform:[{rotate:'-30deg'}]}}>Qura</Text></View>
     <View style={{borderWidth:4,borderColor:'#B8901F',padding:14}}>
-      <View style={{borderWidth:2,borderColor:'#0F5132',padding:18,alignItems:'center'}}>
-        <View style={{flexDirection:'row-reverse',alignItems:'center',alignSelf:'stretch',justifyContent:'space-between',marginBottom:16}}>
-          <Image source={require('./icon.png')} style={{width:64,height:64,borderRadius:14}}/>
-          <Text style={{fontFamily:'Hafs',fontSize:34,color:'#0F5132'}}>قُرّاء</Text></View>
-        <View style={{alignSelf:'stretch',height:90,borderRadius:16,borderWidth:2.5,borderColor:'#B8901F',backgroundColor:'#0F5132',alignItems:'center',justifyContent:'center'}}>
-          {ch.h?<Text style={{fontFamily:'SurahHdr',fontSize:60,color:'#F3DC8A',includeFontPadding:false}}>{ch.h}</Text>
-            :<Text style={{fontFamily:'Hafs',fontSize:40,color:'#F3DC8A'}}>سورة {ch.n}</Text>}</View>
-        <View style={{marginTop:24,marginBottom:18,alignSelf:'stretch'}}>
-          <Text style={{fontFamily:'Hafs',fontSize:34,lineHeight:66,color:'#1B1B18',textAlign:'center',writingDirection:'rtl'}}>{o.t+' ﴿'+o.a+'﴾'}</Text></View>
-        <Text style={{color:'#6B6B60',fontSize:20}}>{ch.n+' · آية '+o.a}</Text>
-      </View></View>
-  </View>;}
+      <View style={{borderWidth:2,borderColor:'#0F5132',padding:18}}>
+        <Mark/>
+        <View style={{flexDirection:'row-reverse',alignSelf:'stretch',justifyContent:'space-between',alignItems:'flex-start'}}><Brand/></View>
+        <Band ch={ch}/>
+        <Text style={{fontFamily:'Hafs',fontSize:34,lineHeight:68,color:'#1B1B18',textAlign:'center',writingDirection:'rtl',marginTop:24}}>{fullTxt(o.s+':'+o.a)}</Text>
+        {wi&&TR[o.s+':'+o.a]?<Text style={{fontSize:20,lineHeight:30,color:'#444',textAlign:'left',marginTop:12}}>{TR[o.s+':'+o.a]}</Text>:null}
+        <Text style={{color:'#6B6B60',fontSize:20,textAlign:'center',marginTop:14}}>{ch.n+' · آية '+o.a}</Text>
+      </View></View></View>;}
+function PageCard({p}){
+  const cnt={};PAGES[p-1].forEach(l=>{if(l.k==='a'){const z=l.w[0][1];cnt[z]=(cnt[z]||0)+1;}});
+  let sn=0,mx=0;for(const k in cnt){if(cnt[k]>mx){mx=cnt[k];sn=+k;}}if(!sn)sn=PAGES[p-1][0].n;
+  const ch=CH[sn-1],jz=META.j.filter(y=>y.p<=p).length||1;
+  return <View style={{width:720,backgroundColor:'#FFFDF7',paddingBottom:16}}>
+    <View style={{backgroundColor:'#0F5132',padding:14,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+      <Text style={{fontFamily:'Hafs',fontSize:30,color:'#F3DC8A'}}>{'سورة '+SN(sn)}</Text>
+      <Text style={{fontFamily:'Hafs',fontSize:28,color:'#F3DC8A'}}>{'الجزء '+jz}</Text>
+      <Text style={{fontFamily:'Hafs',fontSize:28,color:'#F3DC8A'}}>{'الصفحة '+p}</Text></View>
+    <View style={{height:1150}}><Pg p={p} w={720} h={1150} sel={null} onTap={()=>{}} c={CL}/><Mark/></View>
+    <Brand/></View>;}
 
 export default function App(){
   const [ok]=useFonts({Hafs:require('./Hafs.ttf'),SurahHdr:require('./SurahHdr.ttf')});
@@ -109,13 +125,13 @@ export default function App(){
               :{bg:'#FBF8EF',page:'#FFFDF7',head:'#EAF3DE',band:'#0F5132',text:'#1B1B18',sub:'#6B6B60',green:'#0F5132',gold:'#B8901F',sel:'#F6E7B0',bar:'#0F5132'};
   const [view,setView]=useState('m'),[page,setPage]=useState(1),[sel,setSel]=useState(null),[marks,setMarks]=useState([]),[q,setQ]=useState(''),[ready,setReady]=useState(false),[toast,setToast]=useState('');
   const [menu,setMenu]=useState(false),[fab,setFab]=useState(false),[pick,setPick]=useState(null),[pin,setPin]=useState('');
-  const [hl,setHl]=useState(null),[wt,setWt]=useState(false),[hist,setHist]=useState([]),[minT,setMinT]=useState(false),[chrome,setChrome]=useState(true),[ph,setPh]=useState(height-300),[days,setDays]=useState([]),[now,setNow]=useState(Date.now());
+  const [hl,setHl]=useState(null),[wt,setWt]=useState(false),[hist,setHist]=useState([]),[minT,setMinT]=useState(false),[chrome,setChrome]=useState(true),[ph,setPh]=useState(height-300),[pw,setPw]=useState(width),[days,setDays]=useState([]),[now,setNow]=useState(Date.now());
   const api=useRef({}),idle=useRef(null),daysRef=useRef([]),tp=useRef({});
-  const poke=()=>{setChrome(true);clearTimeout(idle.current);idle.current=setTimeout(()=>setChrome(false),5000);};
+  const poke=()=>setChrome(true);
   useEffect(()=>{poke();const t=setTimeout(()=>setMinT(true),1500);return()=>{clearTimeout(idle.current);clearTimeout(t);};},[]);
   useEffect(()=>{(async()=>{
     try{const p=await AsyncStorage.getItem('last');if(p)setPage(+p);const m=await AsyncStorage.getItem('marks');if(m)setMarks(JSON.parse(m));
-      const w1=await AsyncStorage.getItem('wt');if(w1==='1')setWt(true);const h1=await AsyncStorage.getItem('hist');if(h1)setHist(JSON.parse(h1));
+      const w2=await AsyncStorage.getItem('wx');if(w2==='1')setWx(true);const w1=await AsyncStorage.getItem('wt');if(w1==='1')setWt(true);const h1=await AsyncStorage.getItem('hist');if(h1)setHist(JSON.parse(h1));
       const d=await AsyncStorage.getItem('days');if(d){daysRef.current=JSON.parse(d);setDays(daysRef.current);}}catch(e){}
     setReady(true);})();
     const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
@@ -124,8 +140,10 @@ export default function App(){
   const onTap=(s,a,m)=>{if(m){setHl({s,a});setSel({s,a});}};
   const addHist=t=>{if(t.length<2)return;const h=[t,...hist.filter(x=>x!==t)].slice(0,12);setHist(h);AsyncStorage.setItem('hist',JSON.stringify(h)).catch(()=>{});};
   const toggleWt=()=>{const v=!wt;setWt(v);AsyncStorage.setItem('wt',v?'1':'0').catch(()=>{});};
-  const shotRef=useRef(null),[shotO,setShotO]=useState(null);
-  const shareImg=async oo=>{setShotO(oo);await new Promise(r=>setTimeout(r,300));try{const uri=await captureRef(shotRef,{format:'png',quality:1,result:'tmpfile'});await Sharing.shareAsync(uri,{mimeType:'image/png',dialogTitle:'مشاركة الآية'});}catch(e){note('تعذّرت المشاركة');}setShotO(null);};
+  const shotRef=useRef(null),[shot,setShot]=useState(null),[wx,setWx]=useState(false);
+  const sendShot=async(sh,msg)=>{setShot(sh);await new Promise(r=>setTimeout(r,sh.p?1300:500));
+    try{const b64=await captureRef(shotRef,{format:'png',quality:1,result:'base64'});await RNShare.open({url:'data:image/png;base64,'+b64,type:'image/png',message:msg||undefined,failOnCancel:false});}catch(e){note('تعذّرت المشاركة');}
+    setShot(null);};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
   const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
   useEffect(()=>{if(view!=='m')return;const t=setTimeout(()=>{if(AppState.currentState==='active')markToday();},60000);return()=>clearTimeout(t);},[page,view]);
@@ -138,7 +156,8 @@ export default function App(){
     const p=await Notifications.requestPermissionsAsync();if(!p.granted)return;
     await Notifications.scheduleNotificationAsync({content:{title:'قُرّاء',body:'باقي ساعة على نهاية اليوم. افتح المصحف قبل أن تنطفئ شعلتك'},trigger:{type:'date',date:t}});}catch(e){}})();},[today,S.cur]);
   const x=useRef(new Animated.Value(0)).current;
-  api.current={page,go,w:width};
+  api.current={page,go,w:pw};
+  useEffect(()=>{x.setValue(0);},[pw,ph]);
   const fin=(to,d)=>{const a=api.current;Animated.timing(x,{toValue:to,duration:200,useNativeDriver:true}).start(()=>{a.go(a.page+d);requestAnimationFrame(()=>x.setValue(0));});};
   const backTo=()=>Animated.spring(x,{toValue:0,useNativeDriver:true}).start();
   const pan=useRef(PanResponder.create({
@@ -160,7 +179,7 @@ export default function App(){
   const o=sel&&AY.get(sel.s+':'+sel.a),key=sel&&sel.s+':'+sel.a;
   const txt=o&&o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']'+(wt&&TR[key]?'\n'+TR[key]:'');
   const mush=view==='m'||view==='s'||view==='b';
-  const show=view!=='m'||chrome;
+  const show=true;
   const flame=today?'#FF7A00':S.cur>0?'#FF9A3D':'#9AA09A';
   const Chip=({l,f,fam})=><Pressable onPress={f} style={{flexDirection:'row-reverse',alignItems:'center',backgroundColor:c.head,borderRadius:16,borderWidth:0.5,borderColor:c.gold,paddingVertical:7,paddingHorizontal:12}}>
     <Text style={{color:c.green,fontSize:fam?17:14,fontFamily:fam,marginLeft:4}}>{l}</Text><Ionicons name="chevron-down" size={14} color={c.green}/></Pressable>;
@@ -200,10 +219,10 @@ export default function App(){
       <Chip l={'الصفحة '+page} f={()=>{setPin('');setPick('page');}}/><Chip fam={CH[sn-1].h?'SurahHdr':'Hafs'} l={CH[sn-1].h||('سورة '+SN(sn))} f={()=>setPick('surah')}/><Chip l={'الجزء '+cj} f={()=>setPick('juz')}/>
       <Pressable onPress={()=>setMenu(true)} hitSlop={8} style={{padding:4}}><Ionicons name="menu" size={28} color={c.green}/></Pressable>
     </View>}
-    <View style={{flex:1,overflow:'hidden'}} onLayout={e=>setPh(e.nativeEvent.layout.height)} {...(view==='m'?pan.panHandlers:{})}>
-      {view==='m'&&<Animated.View style={{flex:1,transform:[{translateX:x}]}}>
-        {[page+1,page,page-1].filter(p=>p>=1&&p<=604).map(p=><View key={p} style={{position:'absolute',top:0,bottom:0,width,left:(page-p)*width}}>
-          <Pg p={p} w={width} h={ph} sel={hl&&AY.get(hl.s+':'+hl.a).p===p?hl:null} onTap={onTap} c={c}/></View>)}
+    <View style={{flex:1,overflow:'hidden'}} onLayout={e=>{setPh(e.nativeEvent.layout.height);setPw(e.nativeEvent.layout.width);}} {...(view==='m'?pan.panHandlers:{})}>
+      {view==='m'&&<Animated.View key={Math.round(pw)+'-'+Math.round(ph)} style={{flex:1,transform:[{translateX:x}]}}>
+        {[page+1,page,page-1].filter(p=>p>=1&&p<=604).map(p=><View key={p+'-'+Math.round(pw)} style={{position:'absolute',top:0,bottom:0,width:pw,left:(page-p)*pw}}>
+          <Pg p={p} w={pw} h={ph} sel={hl&&AY.get(hl.s+':'+hl.a).p===p?hl:null} onTap={onTap} c={c}/></View>)}
       </Animated.View>}
       {view==='s'&&<View style={{flex:1}}>
         <TextInput value={q} onChangeText={setQ} placeholder="ابحث بكلمة أو عبارة" placeholderTextColor={c.sub} style={{margin:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'right',fontSize:16}}/>
@@ -234,6 +253,7 @@ export default function App(){
           <Item ic="search" t="البحث" sub="البحث عن آية أو كلمة" f={()=>setView('s')}/>
           <Item ic="bookmark-outline" t="إضافة علامة مرجعية" sub="حفظ موضع القراءة الحالي" f={()=>{setView('m');togglePage();}}/>
           <Item ic="bookmarks-outline" t="علاماتي المرجعية" sub="عرض العلامات المحفوظة" f={()=>setView('b')}/>
+          <Item ic="share-social-outline" t="مشاركة الصفحة" sub="صورة الصفحة مع السورة والجزء" f={()=>sendShot({p:page},'سورة '+SN(sn)+' · الجزء '+cj+' · الصفحة '+page)}/>
         </View></Pressable></Modal>
 
     <Modal visible={fab} transparent animationType="fade" onRequestClose={()=>setFab(false)}>
@@ -258,17 +278,18 @@ export default function App(){
           <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" autoFocus style={{marginVertical:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'center',fontSize:20}}/>
           <Btn l="انتقال" f={()=>{const n=parseInt(pin,10);if(n>=1&&n<=604){setPick(null);go(n);}else note('أدخل رقماً من 1 إلى 604');}}/></Pressable></Pressable></Modal>
 
-    {!!shotO&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}><ShareCard o={shotO}/></View>}
+    {!!shot&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}>{shot.p?<PageCard p={shot.p}/>:<ShareCard o={shot.o} wi={wt}/>}</View>}
 
-    <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>setSel(null)}>
-      <View style={[L,{flex:1}]}><Pressable style={{flex:1}} onPress={()=>setSel(null)}/>
+    <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>{setSel(null);setHl(null);}}>
+      <View style={[L,{flex:1}]}><Pressable style={{flex:1}} onPress={()=>{setSel(null);setHl(null);}}/>
       {!!o&&<View style={{backgroundColor:c.page,borderTopWidth:2,borderColor:c.gold,maxHeight:'60%',padding:14}}>
         <Text style={{color:c.sub,textAlign:'right'}}>{CH[o.s-1].n} · آية {o.a}</Text>
         <FlatList data={[0]} keyExtractor={()=>'k'} renderItem={()=><View><Text style={{fontFamily:'Hafs',fontSize:24,color:c.text,textAlign:'right',marginVertical:8}}>{o.t}</Text>
           <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text><Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></View>}/>
-        <Pressable onPress={toggleWt} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6}}><Ionicons name={wt?'checkbox':'square-outline'} size={22} color={c.green}/><Text style={{color:c.text,marginHorizontal:8}}>نسخ ومشاركة مع الترجمة</Text></Pressable>
+        <Pressable onPress={toggleWt} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6}}><Ionicons name={wt?'checkbox':'square-outline'} size={22} color={c.green}/><Text style={{color:c.text,marginHorizontal:8}}>مع الترجمة (نسخ ومشاركة وصورة)</Text></Pressable>
+        <Pressable onPress={()=>{const v=!wx;setWx(v);AsyncStorage.setItem('wx',v?'1':'0').catch(()=>{});}} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6}}><Ionicons name={wx?'checkbox':'square-outline'} size={22} color={c.green}/><Text style={{color:c.text,marginHorizontal:8}}>مشاركة الصورة مع الآية نصياً</Text></Pressable>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
-          <Btn l="نسخ" f={()=>{Clipboard.setStringAsync(txt);note('تم النسخ');}}/><Btn l="صورة" f={()=>shareImg(o)}/><Btn l="مشاركة" f={()=>Share.share({message:txt+'\nقُرّاء'})}/>
+          <Btn l="نسخ" f={()=>{Clipboard.setStringAsync(txt);note('تم النسخ');}}/><Btn l="صورة" f={()=>sendShot({o},wx?o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']'+(wt&&TR[key]?'\n'+TR[key]:''):'')}/><Btn l="مشاركة" f={()=>Share.share({message:txt+'\nقُرّاء'})}/>
           <Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
   </View>;

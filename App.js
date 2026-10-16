@@ -42,8 +42,8 @@ function Line({l,fs,lh,sel,onTap,c,aw}){
   const ratio=Math.max(0.6,Math.min(1.15,raw));
   const fsl=fs*ratio;
   return <View style={{height:lh,width:aw,overflow:'visible'}}>
-    <View style={{position:'absolute',top:0,left:0,right:0,bottom:0,width:3000,justifyContent:'center',alignItems:l.c?'center':'flex-end',overflow:'visible'}}>
-      <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} onLayout={e=>{const x=e.nativeEvent.layout.width;if(!nw)setNw(x);}} style={{fontFamily:'Hafs',fontSize:nw?fsl:fs,lineHeight:Math.round(lh*0.95),paddingHorizontal:fs*0.15,paddingVertical:0,writingDirection:'rtl',color:c.text,opacity:nw?1:0,includeFontPadding:false}}>
+    <View style={{position:'absolute',top:0,right:0,width:3000,height:lh,justifyContent:'center',alignItems:l.c?'center':'flex-end',overflow:'visible'}}>
+      <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} onLayout={e=>{const x=e.nativeEvent.layout.width;if(!nw)setNw(x);}} style={{fontFamily:'Hafs',fontSize:nw?fsl:fs,lineHeight:Math.round(lh*0.95),paddingHorizontal:fs*0.15,paddingVertical:0,writingDirection:'rtl',color:c.text,includeFontPadding:false}}>
         {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
           return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}
       </Text></View></View>;}

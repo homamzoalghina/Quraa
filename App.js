@@ -37,15 +37,57 @@ function stats(days,now){
 }
 
 function Line({l,fs,lh,sel,onTap,c,aw}){
-  const [nw,setNw]=useState(0);
-  const ratio=nw?Math.max(0.5,Math.min(1.5,aw/nw)):1;
-  const fsl=fs*ratio;
-  return <View style={{height:lh,width:aw}}>
-    <View style={{position:'absolute',top:0,right:0,width:3000,height:lh,justifyContent:'center',alignItems:l.c?'center':'flex-end'}}>
-      <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} onLayout={e=>{if(!nw)setNw(e.nativeEvent.layout.width);}} style={{fontFamily:'Hafs',fontSize:fsl,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',color:c.text,includeFontPadding:false}}>
-        {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-          return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}
-      </Text></View></View>;}
+  return (
+    <View
+      style={{
+        height: lh,
+        justifyContent: 'center',
+        width: aw,
+        overflow: 'visible'
+      }}
+    >
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.65}
+        allowFontScaling={false}
+        style={{
+          width: '100%',
+          flexShrink: 1,
+          fontFamily: 'Hafs',
+          fontSize: fs,
+          lineHeight: Math.round(lh * 0.95),
+          paddingHorizontal: 2,
+          paddingVertical: 0,
+          writingDirection: 'rtl',
+          textAlign: l.c ? 'center' : 'right',
+          color: c.text,
+          includeFontPadding: false
+        }}
+      >
+        {l.w.map(([t, s, a], j) => {
+          const on = sel && sel.s === s && sel.a === a;
+          const m = MARK.test(t);
+
+          return (
+            <React.Fragment key={j}>
+              {j > 0 ? ' ' : ''}
+              <Text
+                onPress={m ? () => onTap(s, a, true) : undefined}
+                style={{
+                  color: m ? c.gold : c.text,
+                  backgroundColor: on ? c.sel : undefined
+                }}
+              >
+                {t}
+              </Text>
+            </React.Fragment>
+          );
+        })}
+      </Text>
+    </View>
+  );
+}
 
 function Pg({p,w,h,sel,onTap,c}){
   const lh0=(h-78)/15,tight=lh0<26;

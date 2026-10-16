@@ -41,7 +41,7 @@ function Line({l,fs,lh,sel,onTap,c,aw}){
   const ratio=nw?Math.max(0.5,Math.min(1.5,aw/nw)):1;
   const fsl=fs*ratio;
   return <View style={{height:lh,width:aw}}>
-    <View style={{position:'absolute',top:0,left:0,width:3000,height:lh,justifyContent:'center',alignItems:l.c?'center':'flex-end'}}>
+    <View style={{position:'absolute',top:0,right:0,width:3000,height:lh,justifyContent:'center',alignItems:l.c?'center':'flex-end'}}>
       <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} onLayout={e=>{if(!nw)setNw(e.nativeEvent.layout.width);}} style={{fontFamily:'Hafs',fontSize:fsl,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',color:c.text,includeFontPadding:false}}>
         {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
           return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}

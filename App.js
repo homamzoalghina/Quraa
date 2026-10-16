@@ -36,21 +36,16 @@ function stats(days,now){
   return {cur,best,total:a.length,set};
 }
 
-function Line({l,fs,lh,sel,onTap,c,aw}){
-  const [nw,setNw]=useState(0);
-  const raw=nw?aw/nw:1;
-  const ratio=Math.max(0.6,Math.min(1.15,raw));
-  const fsl=fs*ratio;
-  return <View style={{height:lh,width:aw,overflow:'visible'}}>
-    <View style={{position:'absolute',top:0,right:0,width:3000,height:lh,justifyContent:'center',alignItems:l.c?'center':'flex-end',overflow:'visible'}}>
-      <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} onLayout={e=>{const x=e.nativeEvent.layout.width;if(!nw)setNw(x);}} style={{fontFamily:'Hafs',fontSize:nw?fsl:fs,lineHeight:Math.round(lh*0.95),paddingHorizontal:fs*0.15,paddingVertical:0,writingDirection:'rtl',color:c.text,includeFontPadding:false}}>
-        {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-          return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}
-      </Text></View></View>;}
+function Line({l,fs,lh,sel,onTap,c}){
+  return <View style={{height:lh,justifyContent:'center'}}>
+    <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} style={{fontFamily:'Hafs',fontSize:fs,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:l.c?'center':'right',color:c.text,includeFontPadding:false}}>
+      {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
+        return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}
+    </Text></View>;}
 
 function Pg({p,w,h,sel,onTap,c}){
   const lh0=(h-78)/15,tight=lh0<26;
-  const fs=tight?Math.min((w-58)/17,30):Math.max(12,Math.min((w-58)/17,lh0/1.5,34)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
+  const maxE=Math.max(0.1,...PAGES[p-1].filter(l=>l.k==='a').map(l=>l.e||0));const fitFs=(w-80)*0.97/maxE;const fs=tight?Math.min(fitFs,30):Math.max(12,Math.min(fitFs,lh0/1.5,34)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
   const sm=Math.max(10,fs*0.55);
   const body=<View>
     <View style={{margin:8,borderWidth:2.5,borderColor:c.gold,padding:12,backgroundColor:c.band}}>
@@ -66,7 +61,7 @@ function Pg({p,w,h,sel,onTap,c}){
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
             <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
-          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80}/>;})}
+          return <Line key={i+'-'+Math.round(fs)} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c}/>;})}
         </View>
       </View>
     </View>

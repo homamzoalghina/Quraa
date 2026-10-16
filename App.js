@@ -38,13 +38,13 @@ function stats(days,now){
 
 function Line({l,fs,lh,sel,onTap,c,aw}){
   const [nw,setNw]=useState(0);
-  let sx=1,sy=1;
-  if(nw&&!l.c){sx=nw>aw*0.96?aw*0.96/nw:Math.min(aw*0.96/nw,1.25);}
+  const ratio=nw?(nw>aw*0.96?aw*0.96/nw:Math.min(aw*0.96/nw,1.25)):1;
+  const fsl=fs*ratio,fw=nw*ratio;
   return <View style={{height:lh}}>
-    <View style={{position:'absolute',top:0,right:l.c&&nw?(aw-nw)/2:0,width:3000,height:lh,justifyContent:'center'}}>
-      <Text numberOfLines={1} allowFontScaling={false} onLayout={e=>{const x=e.nativeEvent.layout.width;if(!nw)setNw(x);}} style={{alignSelf:'flex-end',fontFamily:'Hafs',fontSize:fs,paddingHorizontal:fs*0.35,paddingVertical:fs*0.12,writingDirection:'rtl',color:c.text,opacity:nw?1:0,transform:[{scaleX:sx},{scaleY:sy}],transformOrigin:'right center'}}>
-        {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;
-          return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={MARK.test(t)?()=>onTap(s,a,true):undefined} style={{color:MARK.test(t)?c.gold:c.text,backgroundColor:on?c.sel:undefined,paddingHorizontal:MARK.test(t)?fs*0.25:0}}>{t}</Text></React.Fragment>;})}
+    <View style={{position:'absolute',top:0,right:l.c&&nw?(aw-fw)/2:0,width:3000,height:lh,justifyContent:'center'}}>
+      <Text numberOfLines={1} allowFontScaling={false} onLayout={e=>{const x=e.nativeEvent.layout.width;if(!nw)setNw(x);}} style={{alignSelf:'flex-end',fontFamily:'Hafs',fontSize:fsl,paddingHorizontal:fsl*0.25,paddingVertical:fsl*0.12,writingDirection:'rtl',color:c.text,opacity:nw?1:0}}>
+        {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
+          return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined,paddingHorizontal:m?fsl*0.25:0}}>{t}</Text></React.Fragment>;})}
       </Text></View></View>;}
 
 function Pg({p,w,h,sel,onTap,c}){
@@ -52,7 +52,7 @@ function Pg({p,w,h,sel,onTap,c}){
   const fs=tight?Math.min((w-58)/17,30):Math.max(12,Math.min((w-58)/17,lh0/1.5,34)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
   const sm=Math.max(10,fs*0.55);
   const body=<View>
-    <View style={{margin:8,borderWidth:2.5,borderColor:c.gold,padding:7,backgroundColor:c.band}}>
+    <View style={{margin:8,borderWidth:2.5,borderColor:c.gold,padding:12,backgroundColor:c.band}}>
       <View pointerEvents="none" style={{position:'absolute',top:1.5,left:1.5,right:1.5,bottom:1.5,borderWidth:1.5,borderStyle:'dotted',borderColor:c.gold}}/>
       <View style={{borderWidth:1,borderColor:c.gold,padding:3,backgroundColor:c.page}}>
         <View style={{borderWidth:1.5,borderColor:c.green,padding:6}}>
@@ -65,7 +65,7 @@ function Pg({p,w,h,sel,onTap,c}){
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
             <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
-          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-60}/>;})}
+          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80}/>;})}
         </View>
       </View>
     </View>

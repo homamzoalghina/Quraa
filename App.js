@@ -39,15 +39,19 @@ function stats(days,now){
   return {cur,best,total:a.length,set};
 }
 
-function Line({l,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
-  // Each word is its own item; words are spread across the full line width (RTL),
-  // so the line is never cut off on either side.
-  return <View style={{height:lh,width:aw,flexDirection:'row-reverse',justifyContent:l.c?'center':'space-between',alignItems:'center',overflow:'hidden'}}>
-    {l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-      return <Text key={j} numberOfLines={1} onPress={m?()=>onTap(s,a,true):undefined}
-        style={{fontFamily:fontFamily||'Hafs',fontSize:fs,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined,includeFontPadding:false,paddingVertical:0,paddingHorizontal:0}}>
-        {glyphMode?(g||t):t}</Text>;})}
-  </View>;}
+function Line({l,fs,lh,sel,onTap,c,aw,p,fontFamily,glyphMode}){
+  // One continuous line. Measured natural width -> scaled horizontally to fill the row
+  // (stretch max 1.4x, shrink to fit). Height stays fixed. Lines shorter than the max stretch stay slightly short, centered.
+  const [nw,setNw]=useState(0);
+  const k=nw>0?Math.max(0.5,Math.min(aw/nw,1.4)):1;
+  const base={fontFamily:fontFamily||'Hafs',fontSize:fs,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',color:c.text,includeFontPadding:false,paddingVertical:0,paddingHorizontal:0};
+  const kids=l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
+    return <Text key={j} onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{(j>0?' ':'')+(glyphMode?(g||t):t)}</Text>;});
+  return <View style={{height:lh,width:aw,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+    <Text numberOfLines={1} style={[base,{width:nw||undefined,transform:[{scaleX:k}]}]}>{kids}</Text>
+    <View pointerEvents="none" style={{position:'absolute',left:0,top:0,width:5000,flexDirection:'row'}}>
+      <Text onLayout={e=>{const w=e.nativeEvent.layout.width;if(Math.abs(w-nw)>0.5)setNw(w);}} style={base}>{kids}</Text>
+    </View></View>;}
 
 function Pg({p,w,h,sel,onTap,c}){
   const [fontReady,setFontReady]=useState(false);
@@ -61,7 +65,7 @@ function Pg({p,w,h,sel,onTap,c}){
     return ()=>{active=false;};
   },[p]);
   const lh0=(h-78)/15,tight=lh0<26;
-  const maxE=MAXE[p-1]||22;const fitFs=(w-80)*0.95/maxE;const fs=tight?Math.min(fitFs,30):Math.max(12,Math.min(fitFs,lh0/1.5,34)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
+  const maxE=MAXE[p-1]||22;const fitFs=(w-80)*0.95/maxE;const fs=tight?Math.min(fitFs*1.12,32):Math.max(12,Math.min(fitFs*1.12,lh0/1.5,38)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
   const sm=Math.max(10,fs*0.55);
   const body=<View>
     <View style={{margin:8,borderWidth:2.5,borderColor:c.gold,padding:12,backgroundColor:c.band}}>
@@ -77,7 +81,7 @@ function Pg({p,w,h,sel,onTap,c}){
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
             <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
-          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)+'-'+(fontReady?'qpc':'fallback')} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>;})}
+          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)+'-'+(fontReady?'qpc':'fallback')} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} p={p} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>;})}
         </View>
       </View>
     </View>
@@ -106,6 +110,14 @@ const Brand=()=><View style={{alignItems:'center',justifyContent:'center',margin
   <Text style={{fontSize:26,fontWeight:'bold',color:'#0F5132',marginTop:4,letterSpacing:1}}>Qurraa</Text></View>;
 function Band({ch,fs}){return <View style={{alignSelf:'stretch',height:90,borderRadius:16,borderWidth:2.5,borderColor:'#B8901F',backgroundColor:'#0F5132',alignItems:'center',justifyContent:'center'}}>
   {ch.h?<Text style={{fontFamily:'SurahHdr',fontSize:60,color:'#F3DC8A',includeFontPadding:false}}>{ch.h}</Text>:<Text style={{fontFamily:'Hafs',fontSize:40,color:'#F3DC8A'}}>سورة {ch.n}</Text>}</View>;}
+function MultiCard({list}){
+  const f=list[0],la=list[list.length-1];
+  return <View style={{width:720,backgroundColor:'#FFFDF7',padding:24}}>
+    <View style={{borderWidth:4,borderColor:'#B8901F',padding:14}}>
+      <Text style={{fontFamily:'Hafs',fontSize:30,color:'#0F5132',textAlign:'center'}}>{CH[f.s-1].n+' '+f.a+' - '+CH[la.s-1].n+' '+la.a}</Text>
+      <Text style={{fontFamily:'Hafs',fontSize:30,lineHeight:58,color:'#1B1B18',textAlign:'right',writingDirection:'rtl',marginTop:16}}>{list.map(o=>o.t+' ﴿'+o.a+'﴾').join(' ')}</Text>
+    </View>
+    <Brand/></View>;}
 function ShareCard({o,wi}){
   const ch=CH[o.s-1];
   return <View style={{width:720,backgroundColor:'#FFFDF7',padding:24}}>
@@ -149,13 +161,17 @@ export default function App(){
     const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
   const saveMarks=m=>{setMarks(m);AsyncStorage.setItem('marks',JSON.stringify(m)).catch(()=>{});};
   const go=(p,s)=>{p=Math.max(1,Math.min(604,p));setPage(p);setHl(s||null);setSel(null);setView('m');AsyncStorage.setItem('last',''+p).catch(()=>{});};
-  const onTap=(s,a,m)=>{if(m){setHl({s,a});setSel({s,a});}};
+  const onTap=(s,a,m)=>{if(m){if(rngStart&&!(rngStart.s===s&&rngStart.a===a)){setRngEnd({s,a});setSel(null);setHl(null);}else{setHl({s,a});setSel({s,a});}}};
   const addHist=t=>{if(t.length<2)return;const h=[t,...hist.filter(x=>x!==t)].slice(0,12);setHist(h);AsyncStorage.setItem('hist',JSON.stringify(h)).catch(()=>{});};
   const toggleWt=()=>{const v=!wt;setWt(v);AsyncStorage.setItem('wt',v?'1':'0').catch(()=>{});};
   const shotRef=useRef(null),[shot,setShot]=useState(null),[wx,setWx]=useState(false);
+  const [rngStart,setRngStart]=useState(null),[rngEnd,setRngEnd]=useState(null);
   const sendShot=async(sh,msg)=>{setShot(sh);await new Promise(r=>setTimeout(r,sh.p?1300:500));
     try{const uri=await captureRef(shotRef,{format:'png',quality:1,result:'tmpfile',width:sh.p?2160:1440});await RNShare.open({url:uri.startsWith('file://')?uri:'file://'+uri,type:'image/png',message:msg||undefined,failOnCancel:false});}catch(e){note('تعذّرت المشاركة: '+(e&&e.message?e.message:''));}
     setShot(null);};
+  const rangeList=()=>{if(!rngStart||!rngEnd)return[];const i=AYL.findIndex(x=>x.s===rngStart.s&&x.a===rngStart.a),j=AYL.findIndex(x=>x.s===rngEnd.s&&x.a===rngEnd.a);if(i<0||j<0)return[];const lo=Math.min(i,j),hi=Math.max(i,j);return AYL.slice(lo,Math.min(hi+1,lo+100));};
+  const shareRange=kind=>{const L2=rangeList();if(!L2.length)return;const all=L2.map(o=>o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']').join('\n')+'\nقُرّاء';
+    if(kind==='txt'){Share.share({message:all}).catch(()=>{});}else{sendShot({list:L2},all);}};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
   const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
   useEffect(()=>{if(view!=='m')return;const t=setTimeout(()=>{if(AppState.currentState==='active')markToday();},60000);return()=>clearTimeout(t);},[page,view]);
@@ -290,7 +306,11 @@ export default function App(){
           <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" autoFocus style={{marginVertical:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'center',fontSize:20}}/>
           <Btn l="انتقال" f={()=>{const n=parseInt(pin,10);if(n>=1&&n<=604){setPick(null);go(n);}else note('أدخل رقماً من 1 إلى 604');}}/></Pressable></Pressable></Modal>
 
-    {!!shot&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}>{shot.p?<PageCard p={shot.p}/>:<ShareCard o={shot.o} wi={wt}/>}</View>}
+    {!!rngStart&&!!rngEnd&&<View style={{position:'absolute',left:10,right:10,bottom:20,backgroundColor:c.page,borderWidth:1.5,borderColor:c.gold,borderRadius:16,padding:12,alignItems:'center'}}>
+      <Text style={{color:c.text,marginBottom:4}}>{'عدد الآيات: '+rangeList().length}</Text>
+      <View style={{flexDirection:'row-reverse',justifyContent:'space-around',alignSelf:'stretch'}}>
+        <Btn l="نص" f={()=>shareRange('txt')}/><Btn l="صورة" f={()=>shareRange('img')}/><Btn l="إلغاء" f={()=>{setRngStart(null);setRngEnd(null);}}/></View></View>}
+    {!!shot&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}>{shot.p?<PageCard p={shot.p}/>:shot.list?<MultiCard list={shot.list}/>:<ShareCard o={shot.o} wi={wt}/>}</View>}
 
     <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>{setSel(null);setHl(null);}}>
       <View style={[L,{flex:1}]}><Pressable style={{flex:1}} onPress={()=>{setSel(null);setHl(null);}}/>
@@ -302,7 +322,7 @@ export default function App(){
         <Pressable onPress={()=>{const v=!wx;setWx(v);AsyncStorage.setItem('wx',v?'1':'0').catch(()=>{});}} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6}}><Ionicons name={wx?'checkbox':'square-outline'} size={22} color={c.green}/><Text style={{color:c.text,marginHorizontal:8}}>مشاركة الصورة مع الآية نصياً</Text></Pressable>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
           <Btn l="نسخ" f={()=>{Clipboard.setStringAsync(txt);note('تم النسخ');}}/><Btn l="صورة" f={()=>sendShot({o},wx?o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']'+(wt&&TR[key]?'\n'+TR[key]:''):'')}/><Btn l="مشاركة" f={()=>Share.share({message:txt+'\nقُرّاء'})}/>
-          <Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
+          <Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);setSel(null);setHl(null);note('اضغط رقم الآية الأخيرة');}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
   </View>;
 }

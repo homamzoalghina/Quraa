@@ -142,7 +142,6 @@ function Pg({p,w,h,sel,onTap,c}){
         </View>
       </View>
     </View>
-    <Text style={{textAlign:'center',color:c.sub,height:20}}>{p}</Text>
   </View>;
   return tight?<ScrollView style={{flex:1}} contentContainerStyle={{paddingBottom:10}}>{body}</ScrollView>:<View style={{flex:1,overflow:'hidden'}}>{body}</View>;}
 
@@ -167,23 +166,31 @@ const Brand=()=><View style={{alignItems:'center',justifyContent:'center',margin
   <Text style={{fontSize:26,fontWeight:'bold',color:'#0F5132',marginTop:4,letterSpacing:1}}>Qurraa</Text></View>;
 function Band({ch,fs}){return <View style={{alignSelf:'stretch',height:90,borderRadius:16,borderWidth:2.5,borderColor:'#B8901F',backgroundColor:'#0F5132',alignItems:'center',justifyContent:'center'}}>
   {ch.h?<Text style={{fontFamily:'SurahHdr',fontSize:60,color:'#F3DC8A',includeFontPadding:false}}>{ch.h}</Text>:<Text style={{fontFamily:'Hafs',fontSize:40,color:'#F3DC8A'}}>سورة {ch.n}</Text>}</View>;}
-function MultiCard({list}){
+const pfLoaded=new Set();
+const loadPF=async p=>{if(!p||pfLoaded.has(p))return;try{await Font.loadAsync({['QPCPage'+p]:PAGE_FONTS[p]});pfLoaded.add(p);}catch(e){}};
+const fontOf=p=>pfLoaded.has(p)?'QPCPage'+p:'Hafs';
+const ayaGlyph=(s,a)=>{const e=AY.get(s+':'+a);const p=e&&e.p;if(!p)return '';const g=pfLoaded.has(p);const r=[];(PAGES[p-1]||[]).forEach(l=>{if(l.k!=='a')return;l.w.forEach(w=>{if(w[1]===s&&w[2]===a)r.push(g?(w[3]||w[0]):w[0]);});});return r.join(' ');};
+const fmtText=(L,wi)=>L.map(o=>o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']'+(wi&&TR[o.s+':'+o.a]?'\n'+TR[o.s+':'+o.a]:'')).join('\n\n');
+function MultiCard({list,wi}){
   const f=list[0],la=list[list.length-1];
   return <View style={{width:720,backgroundColor:'#FFFDF7',padding:24}}>
     <View style={{borderWidth:4,borderColor:'#B8901F',padding:14}}>
       <Text style={{fontFamily:'Hafs',fontSize:30,color:'#0F5132',textAlign:'center'}}>{CH[f.s-1].n+' '+f.a+' - '+CH[la.s-1].n+' '+la.a}</Text>
-      <Text style={{fontFamily:'Hafs',fontSize:30,lineHeight:58,color:'#1B1B18',textAlign:'right',writingDirection:'rtl',marginTop:16}}>{list.map(o=>o.t+' ﴿'+o.a+'﴾').join(' ')}</Text>
+      <View style={{marginTop:16}}>{list.map((o,i)=><View key={i} style={{marginBottom:12}}>
+        <Text style={{fontFamily:fontOf(o.p),fontSize:32,lineHeight:60,color:'#1B1B18',textAlign:'center',writingDirection:'rtl'}}>{ayaGlyph(o.s,o.a)}</Text>
+        {wi&&TR[o.s+':'+o.a]?<Text style={{fontSize:20,lineHeight:28,color:'#444',textAlign:'left'}}>{TR[o.s+':'+o.a]}</Text>:null}
+      </View>)}</View>
     </View>
     <Brand/></View>;}
 function ShareCard({o,wi}){
-  const ch=CH[o.s-1];
+  const ch=CH[o.s-1];const tr=TR[o.s+':'+o.a];
   return <View style={{width:720,backgroundColor:'#FFFDF7',padding:24}}>
     <View style={{borderWidth:4,borderColor:'#B8901F',padding:14}}>
       <View style={{borderWidth:2,borderColor:'#0F5132',padding:18}}>
         <Mark/>
         <Band ch={ch}/>
-        <Text style={{fontFamily:'Hafs',fontSize:34,lineHeight:68,color:'#1B1B18',textAlign:'center',writingDirection:'rtl',marginTop:24}}>{fullTxt(o.s+':'+o.a)}</Text>
-        {wi&&TR[o.s+':'+o.a]?<Text style={{fontSize:20,lineHeight:30,color:'#444',textAlign:'left',marginTop:12}}>{TR[o.s+':'+o.a]}</Text>:null}
+        <Text style={{fontFamily:fontOf(o.p),fontSize:34,lineHeight:68,color:'#1B1B18',textAlign:'center',writingDirection:'rtl',marginTop:24}}>{ayaGlyph(o.s,o.a)}</Text>
+        {wi&&tr?<Text style={{fontSize:20,lineHeight:30,color:'#444',textAlign:'left',marginTop:12}}>{tr}</Text>:null}
         <Text style={{color:'#6B6B60',fontSize:20,textAlign:'center',marginTop:14}}>{ch.n+' · آية '+o.a}</Text>
         <View style={{flexDirection:'row-reverse',alignSelf:'stretch',justifyContent:'flex-start',marginTop:10}}><Brand/></View>
       </View></View></View>;}
@@ -223,12 +230,19 @@ export default function App(){
   const toggleWt=()=>{const v=!wt;setWt(v);AsyncStorage.setItem('wt',v?'1':'0').catch(()=>{});};
   const shotRef=useRef(null),[shot,setShot]=useState(null),[wx,setWx]=useState(false);
   const [rngStart,setRngStart]=useState(null),[rngEnd,setRngEnd]=useState(null);
-  const sendShot=async(sh,msg)=>{setShot(sh);await new Promise(r=>setTimeout(r,sh.p?1300:500));
+  const sendShot=async(sh,msg)=>{const need=sh.list?sh.list.map(x=>x.p):sh.o?[sh.o.p]:sh.p?[sh.p]:[];await Promise.all([...new Set(need)].map(loadPF));setShot(sh);await new Promise(r=>setTimeout(r,sh.p?1300:500));
     try{const uri=await captureRef(shotRef,{format:'png',quality:1,result:'tmpfile',width:sh.p?2160:1440});await RNShare.open({url:uri.startsWith('file://')?uri:'file://'+uri,type:'image/png',message:msg||undefined,failOnCancel:false});}catch(e){note('تعذّرت المشاركة: '+(e&&e.message?e.message:''));}
     setShot(null);};
   const rangeList=()=>{if(!rngStart||!rngEnd)return[];const i=AYL.findIndex(x=>x.s===rngStart.s&&x.a===rngStart.a),j=AYL.findIndex(x=>x.s===rngEnd.s&&x.a===rngEnd.a);if(i<0||j<0)return[];const lo=Math.min(i,j),hi=Math.max(i,j);return AYL.slice(lo,Math.min(hi+1,lo+100));};
-  const shareRange=kind=>{const L2=rangeList();if(!L2.length)return;const all=L2.map(o=>o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']').join('\n')+'\nقُرّاء';
-    if(kind==='txt'){Share.share({message:all}).catch(()=>{});}else{sendShot({list:L2},all);}};
+  const [choice,setChoice]=useState(null);
+  const choose=(title,opts)=>setChoice({title,opts});
+  const trChoice=(title,fn)=>choose(title,[{l:'مع ترجمة',f:()=>{setChoice(null);fn(true);}},{l:'بدون ترجمة',f:()=>{setChoice(null);fn(false);}}]);
+  const copyFlow=L=>{if(!L.length)return;trChoice('نسخ',wi=>{Clipboard.setStringAsync(fmtText(L,wi));note('تم النسخ');});};
+  const shareFlow=L=>{if(!L.length)return;trChoice('مشاركة',wi=>{Share.share({message:fmtText(L,wi)+'\nقُرّاء'}).catch(()=>{});});};
+  const imgFlow=L=>{if(!L.length)return;const mk=wi=>L.length===1?{o:L[0],tr:wi}:{list:L,tr:wi};
+    choose('صورة',[{l:'مع النص',f:()=>{setChoice(null);trChoice('الصورة مع النص',wi=>sendShot(mk(wi),fmtText(L,wi)+'\nقُرّاء'));}},{l:'الصورة لحالها',f:()=>{setChoice(null);trChoice('الصورة',wi=>sendShot(mk(wi)));}}]);};
+  const pageFlow=(p,cap)=>choose('مشاركة الصفحة',[{l:'صورة فقط',f:()=>{setChoice(null);sendShot({p});}},{l:'صورة مع النص',f:()=>{setChoice(null);const tx=PAGES[p-1].filter(l=>l.k==='a').map(l=>l.w.map(w=>w[0]).join(' ')).join('\n');sendShot({p},cap+'\n'+tx);}}]);
+  const closeSheet=()=>{setSel(null);setHl(null);};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
   const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
   useEffect(()=>{if(view!=='m')return;const t=setTimeout(()=>{if(AppState.currentState==='active')markToday();},60000);return()=>clearTimeout(t);},[page,view]);
@@ -338,7 +352,7 @@ export default function App(){
           <Item ic="search" t="البحث" sub="البحث عن آية أو كلمة" f={()=>setView('s')}/>
           <Item ic="bookmark-outline" t="إضافة علامة مرجعية" sub="حفظ موضع القراءة الحالي" f={()=>{setView('m');togglePage();}}/>
           <Item ic="bookmarks-outline" t="علاماتي المرجعية" sub="عرض العلامات المحفوظة" f={()=>setView('b')}/>
-          <Item ic="share-social-outline" t="مشاركة الصفحة" sub="صورة الصفحة مع السورة والجزء" f={()=>sendShot({p:page},'سورة '+SN(sn)+' · الجزء '+cj+' · الصفحة '+page)}/>
+          <Item ic="share-social-outline" t="مشاركة الصفحة" sub="صورة الصفحة مع السورة والجزء" f={()=>pageFlow(page,'سورة '+SN(sn)+' · الجزء '+cj+' · الصفحة '+page)}/>
         </View></Pressable></Modal>
 
     <Modal visible={fab} transparent animationType="fade" onRequestClose={()=>setFab(false)}>
@@ -363,11 +377,19 @@ export default function App(){
           <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" autoFocus style={{marginVertical:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'center',fontSize:20}}/>
           <Btn l="انتقال" f={()=>{const n=parseInt(pin,10);if(n>=1&&n<=604){setPick(null);go(n);}else note('أدخل رقماً من 1 إلى 604');}}/></Pressable></Pressable></Modal>
 
+    <Modal visible={!!choice} transparent animationType="fade" onRequestClose={()=>setChoice(null)}>
+      <Pressable onPress={()=>setChoice(null)} style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:30}}>
+        <Pressable onPress={()=>{}} style={{backgroundColor:c.page,borderWidth:1.5,borderColor:c.gold,borderRadius:16,padding:16}}>
+          <Text style={{color:c.text,textAlign:'center',fontSize:18}}>{choice?choice.title:''}</Text>
+          {choice&&choice.opts.map((op,i)=><Pressable key={i} onPress={op.f} style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,marginTop:10}}><Text style={{color:c.text,textAlign:'center',fontSize:16}}>{op.l}</Text></Pressable>)}
+        </Pressable>
+      </Pressable>
+    </Modal>
     {!!rngStart&&!!rngEnd&&<View style={{position:'absolute',left:10,right:10,bottom:20,backgroundColor:c.page,borderWidth:1.5,borderColor:c.gold,borderRadius:16,padding:12,alignItems:'center'}}>
       <Text style={{color:c.text,marginBottom:4}}>{'عدد الآيات: '+rangeList().length}</Text>
       <View style={{flexDirection:'row-reverse',justifyContent:'space-around',alignSelf:'stretch'}}>
-        <Btn l="نص" f={()=>shareRange('txt')}/><Btn l="صورة" f={()=>shareRange('img')}/><Btn l="إلغاء" f={()=>{setRngStart(null);setRngEnd(null);}}/></View></View>}
-    {!!shot&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}>{shot.p?<PageCard p={shot.p}/>:shot.list?<MultiCard list={shot.list}/>:<ShareCard o={shot.o} wi={wt}/>}</View>}
+        <Btn l="نسخ" f={()=>copyFlow(rangeList())}/><Btn l="مشاركة" f={()=>shareFlow(rangeList())}/><Btn l="صورة" f={()=>imgFlow(rangeList())}/><Btn l="إلغاء" f={()=>{setRngStart(null);setRngEnd(null);}}/></View></View>}
+    {!!shot&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}>{shot.p?<PageCard p={shot.p}/>:shot.list?<MultiCard list={shot.list} wi={shot.tr}/>:<ShareCard o={shot.o} wi={shot.tr}/>}</View>}
 
     <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>{setSel(null);setHl(null);}}>
       <View style={[L,{flex:1}]}><Pressable style={{flex:1}} onPress={()=>{setSel(null);setHl(null);}}/>
@@ -375,11 +397,8 @@ export default function App(){
         <Text style={{color:c.sub,textAlign:'right'}}>{CH[o.s-1].n} · آية {o.a}</Text>
         <FlatList data={[0]} keyExtractor={()=>'k'} renderItem={()=><View><Text style={{fontFamily:'Hafs',fontSize:24,color:c.text,textAlign:'right',marginVertical:8}}>{o.t}</Text>
           <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text><Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></View>}/>
-        <Pressable onPress={toggleWt} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6}}><Ionicons name={wt?'checkbox':'square-outline'} size={22} color={c.green}/><Text style={{color:c.text,marginHorizontal:8}}>مع الترجمة (نسخ ومشاركة وصورة)</Text></Pressable>
-        <Pressable onPress={()=>{const v=!wx;setWx(v);AsyncStorage.setItem('wx',v?'1':'0').catch(()=>{});}} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6}}><Ionicons name={wx?'checkbox':'square-outline'} size={22} color={c.green}/><Text style={{color:c.text,marginHorizontal:8}}>مشاركة الصورة مع الآية نصياً</Text></Pressable>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
-          <Btn l="نسخ" f={()=>{Clipboard.setStringAsync(txt);note('تم النسخ');}}/><Btn l="صورة" f={()=>sendShot({o},wx?o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']'+(wt&&TR[key]?'\n'+TR[key]:''):'')}/><Btn l="مشاركة" f={()=>Share.share({message:txt+'\nقُرّاء'})}/>
-          <Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);setSel(null);setHl(null);note('اضغط رقم الآية الأخيرة');}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
+          <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
   </View>;
 }

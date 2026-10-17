@@ -60,8 +60,14 @@ function Line({l,fs,lh,sel,onTap,c,aw,p,fontFamily,glyphMode}){
     </View></View>;}
 
 function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
-  // All ayah lines of a page run go into one Text. Lines are separated by line breaks,
-  // every word keeps its own position, and each line is centered.
+  // All ayah lines of a page run go into one Text, one line per row (line breaks are explicit).
+  // Each line is measured first; if the widest line is wider than the frame, the font is reduced
+  // for this block so no line wraps into an extra line and nothing is cut.
+  const [ws,setWs]=useState([]);
+  const fam=fontFamily||'Hafs';
+  const lineText=l=>l.w.map(([t,s,a,g])=>glyphMode?(g||t):t).join(' ');
+  const mx=ws.length?Math.max(...ws.map(x=>x||0)):0;
+  const fsEff=mx>aw?fs*(aw*0.97)/mx:fs;
   const children=[];
   items.forEach((l,li)=>{
     if(li>0)children.push('\n');
@@ -71,8 +77,12 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
       children.push(<Text key={li+'-'+j} onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{glyphMode?(g||t):t}</Text>);
     });
   });
+  const mstyle={fontFamily:fam,fontSize:fs,writingDirection:'rtl',includeFontPadding:false,paddingVertical:0,paddingHorizontal:0};
   return <View style={{width:aw,alignItems:'center'}}>
-    <Text style={{fontFamily:fontFamily||'Hafs',fontSize:fs,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{children}</Text></View>;}
+    <View pointerEvents="none" style={{position:'absolute',left:0,top:0,width:5000,opacity:0,alignItems:'flex-start'}}>
+      {items.map((l,li)=><Text key={li} numberOfLines={1} onLayout={e=>{const w=e.nativeEvent.layout.width;setWs(prev=>{if(prev[li]===w)return prev;const n=[...prev];n[li]=w;return n;});}} style={mstyle}>{lineText(l)}</Text>)}
+    </View>
+    <Text style={{fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{children}</Text></View>;}
 
 function Pg({p,w,h,sel,onTap,c}){
   const [fontReady,setFontReady]=useState(false);

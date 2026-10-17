@@ -40,17 +40,23 @@ function stats(days,now){
 }
 
 function Line({l,fs,lh,sel,onTap,c,aw,p,fontFamily,glyphMode}){
-  // One continuous line. Measured natural width -> scaled horizontally to fill the row
-  // (stretch max 1.4x, shrink to fit). Height stays fixed. Lines shorter than the max stretch stay slightly short, centered.
+  // Words keep their real shape. Gaps between words stretch the line (max 1.4x natural width).
+  // Lines that would overflow get a smaller font (same proportions), so no word is cut off.
+  // The whole block is centered in the page frame.
   const [nw,setNw]=useState(0);
-  const k=nw>0?Math.max(0.5,Math.min(aw/nw,1.4)):1;
-  const base={fontFamily:fontFamily||'Hafs',fontSize:fs,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',color:c.text,includeFontPadding:false,paddingVertical:0,paddingHorizontal:0};
-  const kids=l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-    return <Text key={j} onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{(j>0?' ':'')+(glyphMode?(g||t):t)}</Text>;});
+  const centered=l.c||p<=2;
+  const fsEff=nw>aw?fs*(aw/nw)*0.98:fs;
+  const S=nw>0?Math.min(aw,nw*1.4*(fsEff/fs)):aw;
+  const base={fontFamily:fontFamily||'Hafs',fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',color:c.text,includeFontPadding:false,paddingVertical:0,paddingHorizontal:0};
+  const measure={...base,fontSize:fs};
+  const word=(t,s,a,g,j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
+    return <Text key={j} numberOfLines={1} onPress={m?()=>onTap(s,a,true):undefined} style={[base,{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}]}>{glyphMode?(g||t):t}</Text>;};
+  const words=l.w.map(([t,s,a,g],j)=>word(t,s,a,g,j));
+  const joined=l.w.map(([t,s,a,g])=>glyphMode?(g||t):t).join(' ');
   return <View style={{height:lh,width:aw,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
-    <Text numberOfLines={1} style={[base,{width:nw||undefined,transform:[{scaleX:k}]}]}>{kids}</Text>
-    <View pointerEvents="none" style={{position:'absolute',left:0,top:0,width:5000,flexDirection:'row'}}>
-      <Text onLayout={e=>{const w=e.nativeEvent.layout.width;if(Math.abs(w-nw)>0.5)setNw(w);}} style={base}>{kids}</Text>
+    <View style={{width:S,height:lh,flexDirection:'row-reverse',justifyContent:centered?'center':'space-between',alignItems:'center'}}>{words}</View>
+    <View pointerEvents="none" style={{position:'absolute',left:0,top:0,width:5000,flexDirection:'row',opacity:0}}>
+      <Text onLayout={e=>{const w=e.nativeEvent.layout.width;if(Math.abs(w-nw)>0.5)setNw(w);}} style={measure}>{joined}</Text>
     </View></View>;}
 
 function Pg({p,w,h,sel,onTap,c}){
@@ -65,7 +71,7 @@ function Pg({p,w,h,sel,onTap,c}){
     return ()=>{active=false;};
   },[p]);
   const lh0=(h-78)/15,tight=lh0<26;
-  const maxE=MAXE[p-1]||22;const fitFs=(w-80)*0.95/maxE;const fs=tight?Math.min(fitFs*1.12,32):Math.max(12,Math.min(fitFs*1.12,lh0/1.5,38)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
+  const maxE=MAXE[p-1]||22;const fitFs=(w-80)*0.95/maxE;const fs=tight?Math.min(fitFs,30):Math.max(12,Math.min(fitFs,lh0/1.5,34)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
   const sm=Math.max(10,fs*0.55);
   const body=<View>
     <View style={{margin:8,borderWidth:2.5,borderColor:c.gold,padding:12,backgroundColor:c.band}}>

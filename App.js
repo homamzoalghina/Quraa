@@ -39,16 +39,15 @@ function stats(days,now){
   return {cur,best,total:a.length,set};
 }
 
-function Line({l,fs,lh,sel,onTap,c,aw,p,fontFamily,glyphMode}){
-  const [nw,setNw]=useState(0);
-  const ratio=!l.c&&nw>aw*0.985?(aw*0.985)/nw:1;
-  const fsl=fs*ratio;
-  return <View style={{height:lh,width:aw}}>
-    <View style={{position:'absolute',top:0,right:0,width:l.c?aw:3000,height:lh,justifyContent:'center',alignItems:l.c?'center':'flex-end'}}>
-      <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} onLayout={e=>{if(!nw)setNw(e.nativeEvent.layout.width);}} style={{fontFamily:fontFamily||'Hafs',fontSize:fsl,lineHeight:Math.round(lh*0.95),paddingHorizontal:2,paddingVertical:0,writingDirection:'rtl',color:c.text,includeFontPadding:false}}>
-        {l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-          return <React.Fragment key={j}><Text onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{glyphMode?(g||t):t}</Text></React.Fragment>;})}
-      </Text></View></View>;}
+function Line({l,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
+  // Each word is its own item; words are spread across the full line width (RTL),
+  // so the line is never cut off on either side.
+  return <View style={{height:lh,width:aw,flexDirection:'row-reverse',justifyContent:l.c?'center':'space-between',alignItems:'center',overflow:'hidden'}}>
+    {l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
+      return <Text key={j} numberOfLines={1} onPress={m?()=>onTap(s,a,true):undefined}
+        style={{fontFamily:fontFamily||'Hafs',fontSize:fs,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined,includeFontPadding:false,paddingVertical:0,paddingHorizontal:0}}>
+        {glyphMode?(g||t):t}</Text>;})}
+  </View>;}
 
 function Pg({p,w,h,sel,onTap,c}){
   const [fontReady,setFontReady]=useState(false);
@@ -78,7 +77,7 @@ function Pg({p,w,h,sel,onTap,c}){
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
             <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
-          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)+'-'+(fontReady?'qpc':'fallback')} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} p={p} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>;})}
+          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)+'-'+(fontReady?'qpc':'fallback')} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>;})}
         </View>
       </View>
     </View>

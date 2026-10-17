@@ -65,7 +65,6 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
   // for this block so no line wraps into an extra line and nothing is cut.
   const [ws,setWs]=useState([]);
   const fam=fontFamily||'Hafs';
-  const lineText=l=>l.w.map(([t,s,a,g])=>glyphMode?(g||t):t).join(' ');
   const mx=ws.length?Math.max(...ws.map(x=>x||0)):0;
   // Widest line is stretched to the frame edges (font grows up to 1.25x, or shrinks to fit).
   const fsEff=mx>0?fs*Math.min((aw*0.97)/mx,1.25):fs;
@@ -82,7 +81,7 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
   const mstyle={fontFamily:fam,fontSize:fs,writingDirection:'rtl',includeFontPadding:false,paddingVertical:0,paddingHorizontal:0};
   return <View style={{width:aw,alignItems:'center'}}>
     <View pointerEvents="none" style={{position:'absolute',left:0,top:0,width:5000,opacity:0,alignItems:'flex-start'}}>
-      {items.map((l,li)=><Text key={li} numberOfLines={1} onLayout={e=>{const w=e.nativeEvent.layout.width;setWs(prev=>{if(prev[li]===w)return prev;const n=[...prev];n[li]=w;return n;});}} style={mstyle}>{lineText(l)}</Text>)}
+      {items.map((l,li)=><Text key={li} numberOfLines={1} onLayout={e=>{const w=e.nativeEvent.layout.width;setWs(prev=>{if(prev[li]===w)return prev;const n=[...prev];n[li]=w;return n;});}} style={mstyle}>{l.w.reduce((acc,[t,s,a,g],j)=>{if(j>0)acc.push(' ');acc.push(<Text key={j}>{glyphMode?(g||t):t}</Text>);return acc;},[])}</Text>)}
     </View>
     <Text style={{opacity:mx>0?1:0,width:tw,fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{children}</Text></View>;}
 

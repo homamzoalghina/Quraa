@@ -1,6 +1,8 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {View,Text,Image,ScrollView,FlatList,Pressable,Modal,TextInput,useWindowDimensions,useColorScheme,StatusBar,Share,PanResponder,I18nManager,Animated,AppState} from 'react-native';
 import {useFonts} from 'expo-font';
+import * as Font from 'expo-font';
+import PAGE_FONTS from './pageFontSources';
 import {Ionicons} from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import {captureRef} from 'react-native-view-shot';
@@ -37,18 +39,28 @@ function stats(days,now){
   return {cur,best,total:a.length,set};
 }
 
-function Line({l,fs,lh,sel,onTap,c,aw}){
+function Line({l,fs,lh,sel,onTap,c,aw,p,fontFamily,glyphMode}){
   const [nw,setNw]=useState(0);
   const ratio=!l.c&&nw>aw*0.985?(aw*0.985)/nw:1;
   const fsl=fs*ratio;
   return <View style={{height:lh,width:aw}}>
     <View style={{position:'absolute',top:0,right:0,width:l.c?aw:3000,height:lh,justifyContent:'center',alignItems:l.c?'center':'flex-end'}}>
-      <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} onLayout={e=>{if(!nw)setNw(e.nativeEvent.layout.width);}} style={{fontFamily:'Hafs',fontSize:fsl,lineHeight:Math.round(lh*0.95),paddingHorizontal:2,paddingVertical:0,writingDirection:'rtl',color:c.text,includeFontPadding:false}}>
-        {l.w.map(([t,s,a],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-          return <React.Fragment key={j}>{j>0?' ':''}<Text onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{t}</Text></React.Fragment>;})}
+      <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} onLayout={e=>{if(!nw)setNw(e.nativeEvent.layout.width);}} style={{fontFamily:fontFamily||'Hafs',fontSize:fsl,lineHeight:Math.round(lh*0.95),paddingHorizontal:2,paddingVertical:0,writingDirection:'rtl',color:c.text,includeFontPadding:false}}>
+        {l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
+          return <React.Fragment key={j}><Text onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{glyphMode?(g||t):t}</Text></React.Fragment>;})}
       </Text></View></View>;}
 
 function Pg({p,w,h,sel,onTap,c}){
+  const [fontReady,setFontReady]=useState(false);
+  const pageFontFamily='QPCPage'+p;
+  useEffect(()=>{
+    let active=true;
+    setFontReady(false);
+    Font.loadAsync({[pageFontFamily]:PAGE_FONTS[p]})
+      .then(()=>{if(active)setFontReady(true);})
+      .catch(()=>{if(active)setFontReady(false);});
+    return ()=>{active=false;};
+  },[p]);
   const lh0=(h-78)/15,tight=lh0<26;
   const maxE=MAXE[p-1]||22;const fitFs=(w-80)*0.95/maxE;const fs=tight?Math.min(fitFs,30):Math.max(12,Math.min(fitFs,lh0/1.5,34)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
   const sm=Math.max(10,fs*0.55);
@@ -66,7 +78,7 @@ function Pg({p,w,h,sel,onTap,c}){
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
             <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
-          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80}/>;})}
+          return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)+'-'+(fontReady?'qpc':'fallback')} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} p={p} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>;})}
         </View>
       </View>
     </View>

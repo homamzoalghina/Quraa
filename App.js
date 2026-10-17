@@ -59,6 +59,21 @@ function Line({l,fs,lh,sel,onTap,c,aw,p,fontFamily,glyphMode}){
       <Text onLayout={e=>{const w=e.nativeEvent.layout.width;if(Math.abs(w-nw)>0.5)setNw(w);}} style={measure}>{joined}</Text>
     </View></View>;}
 
+function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
+  // All ayah lines of a page run go into one Text. Lines are separated by line breaks,
+  // every word keeps its own position, and each line is centered.
+  const children=[];
+  items.forEach((l,li)=>{
+    if(li>0)children.push('\n');
+    l.w.forEach(([t,s,a,g],j)=>{
+      if(j>0)children.push(' ');
+      const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
+      children.push(<Text key={li+'-'+j} onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{glyphMode?(g||t):t}</Text>);
+    });
+  });
+  return <View style={{width:aw,alignItems:'center'}}>
+    <Text style={{fontFamily:fontFamily||'Hafs',fontSize:fs,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{children}</Text></View>;}
+
 function Pg({p,w,h,sel,onTap,c}){
   const [fontReady,setFontReady]=useState(false);
   const pageFontFamily='QPCPage'+p;
@@ -73,12 +88,15 @@ function Pg({p,w,h,sel,onTap,c}){
   const lh0=(h-78)/15,tight=lh0<26;
   const maxE=MAXE[p-1]||22;const fitFs=(w-80)*0.95/maxE;const fs=tight?Math.min(fitFs,30):Math.max(12,Math.min(fitFs,lh0/1.5,34)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
   const sm=Math.max(10,fs*0.55);
+  const runs=[];PAGES[p-1].forEach((l,i)=>{if(l.k==='a'){const last=runs[runs.length-1];if(last&&last.t==='a')last.items.push(l);else runs.push({t:'a',items:[l]});}else runs.push({t:l.k,l});});
   const body=<View>
     <View style={{margin:8,borderWidth:2.5,borderColor:c.gold,padding:12,backgroundColor:c.band}}>
       <View pointerEvents="none" style={{position:'absolute',top:1.5,left:1.5,right:1.5,bottom:1.5,borderWidth:1.5,borderStyle:'dotted',borderColor:c.gold}}/>
       <View style={{borderWidth:1,borderColor:c.gold,padding:3,backgroundColor:c.page}}>
         <View style={{borderWidth:1.5,borderColor:c.green,padding:6}}>
-        {PAGES[p-1].map((l,i)=>{
+        {runs.map((r,i)=>{
+          if(r.t==='a')return <AyahBlock key={'run'+i} items={r.items} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>;
+          const l=r.l;
           if(l.k==='s'){const ch=CH[l.n-1];return <View key={i} style={{height:lh,paddingVertical:2}}>
             <View style={{flex:1,borderWidth:2,borderColor:c.gold,borderRadius:14,backgroundColor:c.band,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14}}>
               <View pointerEvents="none" style={{position:'absolute',top:2,left:2,right:2,bottom:2,borderWidth:1,borderColor:c.gold,borderRadius:11,opacity:0.7}}/>

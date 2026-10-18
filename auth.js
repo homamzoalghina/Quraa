@@ -56,3 +56,10 @@ export function onAuthChange(callback) {
   });
   return () => data.subscription.unsubscribe();
 }
+
+// يرجّع بيانات العضوية: الدور، ونوع الاشتراك، وهل هو من أول عشرة أعضاء
+export async function getMembership() {
+  const {data, error} = await supabase.rpc('my_membership');
+  if (error) return null;
+  return data;
+}

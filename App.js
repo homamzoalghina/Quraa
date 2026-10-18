@@ -9,6 +9,7 @@ import {captureRef} from 'react-native-view-shot';
 import RNShare from 'react-native-share';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
 import PAGES from './pages.json';
 import META from './chapters.json';
 import TR from './trans.json';
@@ -24,7 +25,7 @@ PAGES.forEach((pg,i)=>pg.forEach(l=>l.k==='a'&&l.w.forEach(([t,s,a])=>{
   if(!MARK.test(t))o.t+=(o.t?' ':'')+t;})));
 const AYL=[...AY.values()];
 const MAXE=[12.44, 15.14, 17.2, 18.17, 16.61, 19.5, 18.64, 17.6, 16.87, 18.23, 17.35, 16.77, 17.08, 17.11, 16.68, 16.63, 17.35, 17.12, 19.5, 18.33, 17.29, 17.85, 17.47, 17.01, 17.08, 17.64, 20.41, 16.62, 17.82, 20.23, 16.19, 15.93, 17.7, 16.47, 17.99, 19.56, 19.41, 18.17, 17.18, 16.12, 15.83, 17.66, 16.8, 16.75, 16.2, 14.53, 17.24, 17.21, 17.18, 19.25, 17.94, 17.72, 17.43, 18.26, 17.45, 18.44, 18.1, 17.64, 17.94, 17.6, 17.32, 18.69, 18.24, 17.72, 17.89, 17.3, 15.96, 17.31, 13.59, 17.62, 18.2, 17.39, 18.61, 16.31, 17.16, 16.45, 20.14, 17.5, 14.91, 16.33, 14.6, 16.04, 16.19, 16.46, 16.9, 17.66, 20.44, 15.95, 17.86, 19.99, 17.58, 17.91, 16.14, 18.85, 15.88, 16.67, 16.03, 16.38, 16.67, 18.3, 17.3, 17.79, 18.5, 17.47, 16.93, 18.19, 19.64, 17.51, 16.84, 15.37, 17.66, 16.44, 15.85, 16.83, 15.96, 19.71, 19.82, 19.82, 17.17, 16.5, 15.08, 17.17, 19.94, 18.58, 18.05, 17.42, 20.2, 18.48, 17.96, 20.36, 18.56, 18.63, 17.81, 17.94, 19.49, 17.11, 16.77, 17.61, 18.74, 17.85, 18.0, 17.86, 18.25, 17.59, 14.39, 16.54, 16.92, 16.95, 17.4, 19.59, 17.4, 19.68, 18.06, 18.62, 18.69, 21.34, 17.55, 17.98, 16.55, 15.67, 15.78, 18.06, 17.08, 16.82, 18.01, 17.15, 17.5, 17.27, 18.28, 16.1, 15.65, 18.77, 17.08, 19.68, 17.83, 17.58, 16.87, 16.89, 17.18, 16.34, 15.5, 16.85, 17.41, 17.78, 17.03, 18.38, 17.2, 15.62, 19.29, 16.48, 15.77, 15.21, 16.51, 16.59, 14.79, 16.83, 16.57, 16.54, 18.16, 18.27, 17.15, 16.92, 18.59, 17.13, 17.09, 17.71, 16.09, 18.63, 16.78, 16.29, 18.77, 17.9, 19.52, 19.17, 18.32, 15.41, 18.84, 18.03, 19.11, 18.52, 18.57, 17.67, 18.05, 18.16, 18.24, 17.42, 18.98, 19.0, 17.18, 19.09, 17.83, 17.73, 17.2, 17.4, 17.26, 18.85, 17.28, 17.53, 19.83, 17.17, 19.04, 18.08, 17.59, 15.89, 17.91, 18.18, 17.74, 16.97, 19.02, 17.69, 20.14, 21.1, 18.85, 18.13, 15.4, 17.78, 17.61, 17.03, 17.75, 17.77, 16.59, 17.32, 18.8, 18.39, 18.01, 18.51, 17.93, 15.18, 17.08, 17.37, 17.5, 18.43, 18.77, 19.06, 17.13, 16.98, 17.28, 17.33, 16.4, 18.48, 17.46, 18.1, 19.29, 17.52, 18.42, 19.9, 18.62, 17.5, 18.65, 19.17, 17.97, 17.75, 19.13, 17.08, 16.98, 16.96, 18.62, 18.95, 18.34, 18.76, 18.37, 18.64, 19.84, 20.57, 16.24, 16.77, 19.11, 18.92, 19.27, 18.68, 16.83, 17.55, 18.19, 18.63, 17.82, 18.83, 19.17, 18.0, 18.62, 17.56, 18.92, 16.08, 18.78, 17.31, 16.26, 19.32, 17.26, 17.63, 15.84, 14.57, 18.01, 16.73, 19.1, 17.38, 16.01, 18.42, 17.82, 17.03, 15.68, 18.67, 17.12, 16.87, 19.08, 19.72, 19.93, 18.55, 17.84, 17.26, 17.83, 19.68, 18.85, 18.99, 17.79, 18.86, 20.86, 19.64, 19.96, 17.07, 18.09, 17.21, 16.67, 17.91, 16.32, 18.91, 16.93, 16.46, 19.55, 18.91, 19.16, 17.88, 19.75, 18.3, 18.24, 18.95, 18.95, 18.38, 20.64, 18.14, 18.32, 20.33, 16.77, 16.96, 19.04, 18.45, 18.78, 16.63, 18.93, 16.53, 16.79, 16.65, 17.6, 18.68, 17.54, 18.01, 17.9, 17.4, 17.43, 16.11, 16.31, 16.16, 15.79, 16.57, 17.87, 17.01, 18.57, 16.82, 17.19, 17.91, 18.86, 17.17, 18.55, 18.77, 18.59, 17.49, 18.78, 17.45, 17.26, 17.35, 18.8, 18.04, 17.66, 16.64, 18.54, 16.95, 17.58, 18.36, 18.67, 17.65, 18.09, 17.18, 17.78, 18.32, 18.73, 19.67, 18.86, 17.45, 18.23, 16.74, 18.85, 17.23, 17.62, 17.49, 17.9, 18.01, 17.1, 19.97, 19.77, 18.3, 18.79, 17.17, 17.96, 19.62, 20.21, 20.12, 20.48, 18.84, 19.74, 19.95, 18.48, 19.54, 18.12, 16.77, 18.0, 17.56, 17.93, 16.74, 17.58, 18.08, 16.49, 18.36, 16.51, 16.66, 15.66, 16.65, 16.82, 16.8, 18.51, 17.89, 19.51, 17.07, 18.62, 17.37, 18.03, 17.68, 16.53, 19.39, 19.89, 17.78, 18.58, 17.43, 18.06, 18.55, 17.23, 17.16, 19.43, 17.71, 18.73, 16.83, 20.36, 17.72, 20.56, 19.94, 19.38, 19.71, 18.48, 18.07, 20.46, 19.77, 16.85, 17.94, 19.08, 18.93, 18.68, 18.02, 18.82, 19.86, 18.53, 18.89, 20.36, 18.87, 19.24, 19.17, 19.15, 19.35, 19.17, 19.43, 19.18, 18.91, 19.17, 19.45, 16.98, 19.12, 18.97, 19.14, 19.84, 19.86, 19.23, 19.04, 19.98, 17.57, 17.71, 18.69, 19.24, 21.09, 17.95, 18.4, 17.46, 16.78, 19.2, 20.07, 18.36, 21.57, 18.44, 18.28, 16.86, 19.86, 17.05, 18.25, 20.1, 19.5, 17.11, 20.19, 19.15, 19.12, 21.53, 21.24, 20.7, 20.64, 20.26, 21.94, 19.32, 19.6, 18.85, 19.58, 20.63, 21.54, 21.62, 21.55, 21.53, 18.47, 19.0, 20.35, 19.34, 20.26, 21.69, 20.06, 19.62, 20.71, 19.24, 19.06, 21.35, 19.09, 19.18, 19.64, 20.3, 18.96, 22.27, 18.22, 18.74, 16.72, 17.88, 14.67, 16.35, 14.24];
-const NAMES={voice:'قرآني بصوتي',home:'الرئيسية',rec:'التسجيل',com:'المجتمعات',more:'المزيد',s:'البحث',b:'علاماتي المرجعية',streak:'الستريك'};
+const NAMES={khatma:'ختمتي',voice:'قرآني بصوتي',home:'الرئيسية',rec:'التسجيل',com:'المجتمعات',more:'المزيد',s:'البحث',b:'علاماتي المرجعية',streak:'الستريك'};
 const MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 const WD=['سبت','أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة'];
 const SN=i=>CH[i-1].n.replace(/آ/g,'ءَا');
@@ -212,6 +213,14 @@ export default function App(){
   const c=dark?{bg:'#10130F',page:'#171B16',head:'#1F2A1F',band:'#1F4D36',text:'#EDEADF',sub:'#9A9A8E',green:'#8FD0A0',gold:'#D9B34A',sel:'#3A4A2A',bar:'#0B3B25'}
               :{bg:'#FBF8EF',page:'#FFFDF7',head:'#EAF3DE',band:'#0F5132',text:'#1B1B18',sub:'#6B6B60',green:'#0F5132',gold:'#B8901F',sel:'#F6E7B0',bar:'#0F5132'};
   const [view,setView]=useState('m'),[page,setPage]=useState(1),[sel,setSel]=useState(null),[marks,setMarks]=useState([]),[q,setQ]=useState(''),[ready,setReady]=useState(false),[toast,setToast]=useState('');
+  const [user,setUser]=useState(null);
+  const [member,setMember]=useState(null),[khatmaOn,setKhatmaOn]=useState(false),[readLog,setReadLog]=useState({});
+  const [lgFrom,setLgFrom]=useState(''),[lgTo,setLgTo]=useState('');
+  const [recCount,setRecCount]=useState(0);
+  const [goal,setGoal]=useState(5);
+  useEffect(()=>{AsyncStorage.getItem('khatmaOn').then(v=>{if(v==='1')setKhatmaOn(true);}).catch(()=>{});AsyncStorage.getItem('readlog').then(v=>{if(v)setReadLog(JSON.parse(v));}).catch(()=>{});AsyncStorage.getItem('recCount').then(v=>{if(v)setRecCount(+v||0);}).catch(()=>{});AsyncStorage.getItem('goal').then(v=>{if(v)setGoal(+v||5);}).catch(()=>{});},[]);
+  useEffect(()=>{if(!user){setMember(null);return;}getMembership().then(setMember).catch(()=>{});},[user]);
+  useEffect(()=>{getCurrentUser().then(setUser);return onAuthChange(setUser);},[]);
   const [menu,setMenu]=useState(false),[fab,setFab]=useState(false),[pick,setPick]=useState(null),[pin,setPin]=useState('');
   const [hl,setHl]=useState(null),[wt,setWt]=useState(false),[hist,setHist]=useState([]),[minT,setMinT]=useState(false),[chrome,setChrome]=useState(true),[ph,setPh]=useState(height-300),[pw,setPw]=useState(width),[days,setDays]=useState([]),[now,setNow]=useState(Date.now());
   const api=useRef({}),idle=useRef(null),daysRef=useRef([]),tp=useRef({});
@@ -245,6 +254,14 @@ export default function App(){
   const closeSheet=()=>{setSel(null);setHl(null);};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
   const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
+  const saveRead=()=>{const f=+lgFrom,t=+lgTo;if(!f||!t||f<1||f>604||t<1||t>604){note('أدخل أرقام صفحات صحيحة');return;}const a=Math.min(f,t),b=Math.max(f,t);const k=dstr(new Date());const next={...readLog,[k]:[...(readLog[k]||[]),{from:a,to:b}]};setReadLog(next);AsyncStorage.setItem('readlog',JSON.stringify(next)).catch(()=>{});markToday();setLgFrom('');setLgTo('');note('تم تسجيل قراءة اليوم');setView('home');};
+  const startKhatma=v=>{setKhatmaOn(v);AsyncStorage.setItem('khatmaOn',v?'1':'0').catch(()=>{});if(v)setView('khatma');};
+  const todayLog=readLog[dstr(new Date())]||[];
+  const recPct=Math.min(100,Math.round(recCount/Math.max(1,AYL.length)*100));
+  const todayPages=todayLog.reduce((a,x)=>a+(x.to-x.from+1),0);
+  const goalPct=Math.min(100,Math.round(todayPages/Math.max(1,goal)*100));
+  const changeGoal=n=>{const v=Math.max(1,Math.min(100,n));setGoal(v);AsyncStorage.setItem('goal',''+v).catch(()=>{});};
+  const premium=!!member&&(member.plan==='premium'||member.role==='owner'||member.early===true);
   useEffect(()=>{if(view!=='m')return;const t=setTimeout(()=>{if(AppState.currentState==='active')markToday();},60000);return()=>clearTimeout(t);},[page,view]);
   const S=useMemo(()=>stats(days,now),[days,now]);
   const today=S.set.has(dstr(new Date(now)));
@@ -280,6 +297,7 @@ export default function App(){
   const mush=view==='m'||view==='s'||view==='b';
   const show=true;
   const flame=today?'#FF7A00':S.cur>0?'#FF9A3D':'#9AA09A';
+  const KP=Math.min(100,Math.round(page/604*100));
   const Chip=({l,f,fam})=><Pressable onPress={f} style={{flexDirection:'row-reverse',alignItems:'center',backgroundColor:c.head,borderRadius:16,borderWidth:0.5,borderColor:c.gold,paddingVertical:7,paddingHorizontal:12}}>
     <Text style={{color:c.green,fontSize:fam?17:14,fontFamily:fam,marginLeft:4}}>{l}</Text><Ionicons name="chevron-down" size={14} color={c.green}/></Pressable>;
   const Tab=({k,l,ic,v})=>{const on=(v||k)===view||(k==='m'&&mush);
@@ -335,7 +353,92 @@ export default function App(){
         renderItem={({item})=><Pressable onPress={()=>go(item.page,item.a?{s:item.s,a:item.a}:null)} onLongPress={()=>{saveMarks(marks.filter(m=>m!==item));note('حُذفت العلامة');}} style={{padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
           <Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{item.t}{item.a?' · آية '+item.a:''} · صفحة {item.page}</Text></Pressable>}/>}
       {view==='streak'&&<Streak/>}
-      {!mush&&view!=='streak'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
+      {view==='home'&&<ScrollView contentContainerStyle={{padding:16,paddingBottom:28}}>
+        <Pressable onPress={()=>user?setView('account'):signInWithGoogle().then(x=>{if(x)note('تم تسجيل الدخول');}).catch(e=>note('تعذر تسجيل الدخول: '+(e.message||e)))} style={{flexDirection:'row-reverse',alignItems:'center',backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:14}}>
+          {user&&user.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:58,height:58,borderRadius:29}}/>:<View style={{width:58,height:58,borderRadius:29,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="person" size={28} color="#F3DC8A"/></View>}
+          <View style={{flex:1,marginRight:12}}>
+            <Text style={{color:c.sub,fontSize:13,textAlign:'right'}}>{user?'السلام عليكم':'أهلاً بك'}</Text>
+            <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>{user?(user.user_metadata?.full_name||user.email||''):'سجّل دخولك بحساب Google'}</Text>
+          </View>
+          <Ionicons name={user?'chevron-back':'logo-google'} size={20} color={c.green}/>
+        </Pressable>
+
+        <Pressable onPress={()=>setView('streak')} style={{marginTop:14,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:18,alignItems:'center'}}>
+          <Ionicons name="flame" size={56} color={flame}/>
+          <Text style={{color:c.text,fontSize:34,fontWeight:'700',marginTop:4}}>{S.cur}</Text>
+          <Text style={{color:c.sub,fontSize:15}}>{S.cur===1?'يوم متتالٍ':'أيام متتالية'}</Text>
+          <Text style={{color:c.sub,fontSize:12,marginTop:6}}>{today?'قرأت اليوم ✓':'لم تسجّل قراءة اليوم بعد'}</Text>
+          <Text style={{color:c.sub,fontSize:13,marginTop:8}}>{'نسبة القرآن المسجّلة صوتياً: '+recPct+'%'}</Text>
+          {todayLog.length>0&&<Text style={{color:c.text,fontSize:13,marginTop:6,textAlign:'center'}}>{'اليوم قرأت: '+todayLog.map(x=>x.from===x.to?'ص '+x.from:'ص '+x.from+' - '+x.to).join('، ')}</Text>}
+        </Pressable>
+        <Pressable onPress={()=>setView('log')} style={{marginTop:10,backgroundColor:c.green,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>سجّل قراءة اليوم</Text></Pressable>
+        <Pressable onPress={()=>setView('m')} style={{marginTop:14,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:14,flexDirection:'row-reverse',alignItems:'center'}}>
+          <Ionicons name="bookmark-outline" size={24} color={c.green}/>
+          <View style={{flex:1,marginRight:12}}><Text style={{color:c.sub,fontSize:13,textAlign:'right'}}>آخر موضع قرأته</Text><Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{'صفحة '+page}</Text></View>
+          <Ionicons name="chevron-back" size={18} color={c.sub}/>
+        </Pressable>
+        <Pressable onPress={()=>setView('log')} style={{marginTop:14,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:18}}>
+          <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>هدف اليوم</Text>
+          <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>{'قرأت اليوم: '+todayPages+' من '+goal+' صفحات'}</Text>
+          <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:12,overflow:'hidden'}}><View style={{width:goalPct+'%',height:10,backgroundColor:c.green}}/></View>
+          <Text style={{color:c.sub,textAlign:'right',marginTop:10}}>{todayPages>=goal?'أكملت هدف اليوم':'المتبقي: '+(goal-todayPages)+' صفحة'}</Text>
+        </Pressable>
+
+        <View style={{marginTop:14,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:18}}>
+          <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>ختمتي الحالية</Text>
+          {khatmaOn?<>
+            <Text style={{color:c.green,fontSize:22,fontWeight:'700',marginTop:6}}>{KP+'%'}</Text>
+            <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:12,overflow:'hidden'}}><View style={{width:KP+'%',height:10,backgroundColor:c.green}}/></View>
+            <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:12}}><Text style={{color:c.sub}}>{'المقروءة: '+page+' من 604'}</Text><Text style={{color:c.sub}}>{'المتبقي: '+(604-page)+' صفحة'}</Text></View>
+            <Pressable onPress={()=>setView('m')} style={{marginTop:14,backgroundColor:c.green,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>متابعة الختمة</Text></Pressable>
+          </>:<>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:8,lineHeight:22}}>لم تبدأ بأي ختمة بعد. هل تريد البدء بختمة؟</Text>
+            <View style={{flexDirection:'row-reverse',marginTop:14}}>
+              <Pressable onPress={()=>startKhatma(true)} style={{flex:1,marginLeft:6,backgroundColor:c.green,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>نعم</Text></Pressable>
+              <Pressable onPress={()=>setView('home')} style={{flex:1,marginRight:6,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>لا</Text></Pressable>
+            </View>
+          </>}
+        </View>
+      </ScrollView>}
+      {view==='account'&&<ScrollView contentContainerStyle={{padding:20,alignItems:'center',paddingBottom:28}}>
+        {user&&user.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:110,height:110,borderRadius:55,marginTop:10}}/>:<View style={{width:110,height:110,borderRadius:55,marginTop:10,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="person" size={56} color="#F3DC8A"/></View>}
+        {user?<>
+          <Text style={{color:c.text,fontSize:22,fontWeight:'700',marginTop:14}}>{user.user_metadata?.full_name||'بدون اسم'}</Text>
+          <Text style={{color:c.sub,fontSize:14,marginTop:4}}>{user.email||''}</Text>
+          <View style={{alignSelf:'stretch',marginTop:24,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:14}}>
+            <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{premium?'عضوية مميزة':'عضوية عادية'}</Text>
+            <Pressable onPress={()=>setView('com')} style={{marginTop:12,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+              <Text style={{color:c.sub}}>المجتمع</Text>
+              <Text style={{color:c.green}}>لست عضواً في مجتمع</Text>
+            </Pressable>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:12}}>{'أيام القراءة المتتالية: '+S.cur}</Text>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>{'نسبة القرآن المسجّلة صوتياً: '+recPct+'%'}</Text>
+          </View>
+          <Pressable onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,paddingHorizontal:28}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></Pressable>
+        </>:<Text style={{color:c.sub,marginTop:20}}>لست مسجّلاً الدخول</Text>}
+        <Pressable onPress={()=>setView('home')} style={{marginTop:16,padding:8}}><Text style={{color:c.green,fontSize:15}}>رجوع</Text></Pressable>
+      </ScrollView>}
+      {view==='log'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
+        <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>سجّل قراءة اليوم</Text>
+        <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>اكتب الصفحات اللي قرأتها اليوم</Text>
+        <View style={{flexDirection:'row-reverse',marginTop:18}}>
+          <TextInput value={lgFrom} onChangeText={setLgFrom} keyboardType="number-pad" placeholder="من صفحة" placeholderTextColor={c.sub} style={{flex:1,marginLeft:8,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,color:c.text,textAlign:'center'}}/>
+          <TextInput value={lgTo} onChangeText={setLgTo} keyboardType="number-pad" placeholder="إلى صفحة" placeholderTextColor={c.sub} style={{flex:1,marginRight:8,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,color:c.text,textAlign:'center'}}/>
+        </View>
+        <Pressable onPress={()=>{setLgFrom(String(page));setLgTo(String(page));}} style={{marginTop:10}}><Text style={{color:c.green,textAlign:'right'}}>{'استخدم الصفحة الحالية ('+page+')'}</Text></Pressable>
+        <View style={{marginTop:22,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:14,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}>
+          <Text style={{color:c.text,fontSize:16}}>هدف اليوم (صفحات)</Text>
+          <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+            <Pressable onPress={()=>changeGoal(goal+1)} style={{width:36,height:36,borderRadius:18,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:20}}>+</Text></Pressable>
+            <Text style={{color:c.text,fontSize:18,marginHorizontal:14,minWidth:24,textAlign:'center'}}>{goal}</Text>
+            <Pressable onPress={()=>changeGoal(goal-1)} style={{width:36,height:36,borderRadius:18,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:20}}>−</Text></Pressable>
+          </View>
+        </View>
+        <Pressable onPress={saveRead} style={{marginTop:20,backgroundColor:c.green,borderRadius:14,paddingVertical:14,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:17}}>حفظ</Text></Pressable>
+        {todayLog.length>0&&<View style={{marginTop:24}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>قرأت اليوم</Text>{todayLog.map((x,i)=><Text key={i} style={{color:c.sub,textAlign:'right',marginTop:6}}>{'من صفحة '+x.from+' إلى '+x.to}</Text>)}</View>}
+        <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
+      </ScrollView>}
+      {!mush&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
     </View>

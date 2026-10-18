@@ -208,11 +208,26 @@ function PageCard({p}){
     <View style={{height:1150}}><Pg p={p} w={720} h={1150} sel={null} onTap={()=>{}} c={CL}/><Mark/></View>
     <Brand/></View>;}
 
+const WDN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 const KP_LIST=[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
 const splitPages=t=>{const base=Math.floor(t/5),rem=t%5;return [0,1,2,3,4].map(i=>base+(i<rem?1:0));};
 const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);
 const khatmaDoneSet=(k,readLog)=>{const set=new Set();Object.entries(readLog).forEach(([day,arr])=>{if(day<k.start)return;arr.forEach(r=>{for(let i=r.from;i<=r.to;i++)set.add(i);});});return set;};
-const khatmaStats=(k,readLog,today)=>{const done=Math.min(604,khatmaDoneSet(k,readLog).size);const remaining=604-done;const elapsed=Math.max(0,daysBetween(k.start,today));const daysLeft=Math.max(1,k.days-elapsed);const daily=Math.max(1,Math.ceil(remaining/daysLeft));const expected=Math.min(604,Math.ceil(604*(elapsed+1)/k.days));return {done,remaining,elapsed,daysLeft,daily,expected,behind:expected-done,pct:Math.round(done/604*100)};};
+const slotOn=(sch,wd,key)=>((sch||{})[wd]||{})[key]!==false;
+const khatmaStats=(k,readLog,today)=>{
+  const done=Math.min(604,khatmaDoneSet(k,readLog).size);const remaining=604-done;
+  const elapsed=Math.max(0,daysBetween(k.start,today));const sch=k.schedule||{};
+  const wdOf=off=>{const d=new Date(today+'T00:00:00');d.setDate(d.getDate()+off);return d.getDay();};
+  const slotsOfDay=off=>KP_LIST.filter(([key])=>slotOn(sch,wdOf(off),key)).length;
+  const todayOn={};KP_LIST.forEach(([key])=>{todayOn[key]=slotOn(sch,wdOf(0),key);});
+  const todaySlots=Object.values(todayOn).filter(Boolean).length;
+  let slotsLeft=0;for(let off=0;off<Math.max(1,k.days-elapsed);off++)slotsLeft+=slotsOfDay(off);
+  const slotPages=slotsLeft>0?Math.max(1,Math.ceil(remaining/slotsLeft)):remaining;
+  const daily=slotPages*todaySlots;
+  let totalSlots=0,elapsedSlots=0;
+  for(let off=-elapsed;off<k.days-elapsed;off++){const n=slotsOfDay(off);totalSlots+=n;if(off<0)elapsedSlots+=n;}
+  const expected=totalSlots>0?Math.min(604,Math.ceil(604*(elapsedSlots+todaySlots)/totalSlots)):0;
+  return {done,remaining,elapsed,daysLeft:Math.max(1,k.days-elapsed),daily,slotPages,todayOn,expected,behind:expected-done,pct:Math.round(done/604*100)};};
 export default function App(){
   const [ok]=useFonts({Hafs:require('./Hafs.ttf'),SurahHdr:require('./SurahHdr.ttf')});
   const dark=useColorScheme()==='dark',{width,height}=useWindowDimensions();
@@ -224,6 +239,7 @@ export default function App(){
   const [khatmas,setKhatmas]=useState([]);
   const kh=khatmas.find(k=>k.status==='active')||null;
   const khatmaOn=!!kh;
+  const [selDay,setSelDay]=useState(null),[kSched,setKSched]=useState({}),[selPg,setSelPg]=useState(null);
   const [kDays,setKDays]=useState(30),[kCustom,setKCustom]=useState(''),[kPray,setKPray]=useState({fajr:'before',dhuhr:'before',asr:'before',maghrib:'before',isha:'before'});
   const [lgFrom,setLgFrom]=useState(''),[lgTo,setLgTo]=useState('');
   const [recCount,setRecCount]=useState(0);
@@ -250,7 +266,7 @@ export default function App(){
       saveKhatmas([...mk.values()]);
       if((+sg.recCount||0)>recCount){setRecCount(+sg.recCount);AsyncStorage.setItem('recCount',''+sg.recCount).catch(()=>{});}
       setSynced(true);
-    }).catch(()=>note('تعذّرت مزامنة البيانات، حاول مرة ثانية'));
+    }).catch(e=>note('تعذّرت المزامنة: '+(e?.message||e?.code||JSON.stringify(e)||'خطأ غير معروف').slice(0,180)));
     return ()=>{alive=false};
   },[user]);
   // بعد المزامنة: أي تغيير يُرفع للسحابة بعد ثانية ونص
@@ -295,9 +311,35 @@ export default function App(){
   const saveRead=()=>{const f=+lgFrom,t=+lgTo;if(!f||!t||f<1||f>604||t<1||t>604){note('أدخل أرقام صفحات صحيحة');return;}const a=Math.min(f,t),b=Math.max(f,t);const k=dstr(new Date());const next={...readLog,[k]:[...(readLog[k]||[]),{from:a,to:b}]};setReadLog(next);AsyncStorage.setItem('readlog',JSON.stringify(next)).catch(()=>{});markToday();setLgFrom('');setLgTo('');note('تم تسجيل قراءة اليوم');setView('home');};
   const saveKhatmas=next=>{setKhatmas(next);AsyncStorage.setItem('khatmas',JSON.stringify(next)).catch(()=>{});};
   const startKhatma=v=>{if(v)setView('khatma');};
-  const createKhatma=()=>{const d=+kCustom||kDays;if(!d||d<1||d>365){note('أدخل عدد أيام بين 1 و 365');return;}const k={id:String(Date.now()),start:dstr(new Date()),days:d,prayers:kPray,status:'active'};saveKhatmas([...khatmas,k]);setKCustom('');note('بدأت الختمة');};
+  const createKhatma=()=>{const d=+kCustom||kDays;if(!d||d<1||d>365){note('أدخل عدد أيام بين 1 و 365');return;}const k={id:String(Date.now()),start:dstr(new Date()),days:d,prayers:kPray,schedule:kSched,status:'active'};saveKhatmas([...khatmas,k]);setKCustom('');note('بدأت الختمة');};
   const cancelKhatma=()=>{if(!kh)return;saveKhatmas(khatmas.map(k=>k.id===kh.id?{...k,status:'cancelled',endDay:dstr(new Date())}:k));note('تم إلغاء الختمة');};
   const kst=kh?khatmaStats(kh,readLog,dstr(new Date())):null;
+  const toggleSlot=(sch,setSch,wd,key)=>{const cur=(sch||{})[wd]||{};const on=cur[key]!==false;setSch({...(sch||{}),[wd]:{...cur,[key]:!on}});};
+  const setKhSched=next=>saveKhatmas(khatmas.map(k=>k.id===kh.id?{...k,schedule:next}:k));
+  const pageRangeText=p=>{const seen=[];(PAGES[p-1]||[]).forEach(l=>{if(l.k!=='a')return;l.w.forEach(w=>{if(MARK.test(w[0]))return;const key=w[1]+':'+w[2];if(!seen.includes(key))seen.push(key);});});if(!seen.length)return '';const f=seen[0].split(':').map(Number),la=seen[seen.length-1].split(':').map(Number);const a=CH[f[0]-1].n+' '+f[1],b=CH[la[0]-1].n+' '+la[1];return a===b?a:a+' - '+b;};
+  const khReadSet=kh?khatmaDoneSet(kh,readLog):new Set();
+  const renderPages=()=><View style={{marginTop:22}}>
+    <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right'}}>{'صفحات الختمة: '+khReadSet.size+' من 604'}</Text>
+    <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:8}}>
+      {Array.from({length:604},(_,i)=>i+1).map(p=>{const read=khReadSet.has(p);return <Pressable key={p} onPress={()=>setSelPg(p)} style={{width:'14.28%',alignItems:'center',paddingVertical:4}}>
+        <View style={{width:32,height:32,borderRadius:16,borderWidth:read?0:1.5,borderColor:'#9AA09A',backgroundColor:read?c.green:'transparent',alignItems:'center',justifyContent:'center'}}>
+          {read?<Ionicons name="checkmark" size={18} color="#FFFFFF"/>:<Text style={{color:'#9AA09A',fontSize:12}}>{p}</Text>}
+        </View></Pressable>;})}
+    </View>
+    {selPg&&<View style={{marginTop:12,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12}}>
+      <Text style={{color:c.text,textAlign:'right',fontWeight:'700'}}>{'صفحة '+selPg+(khReadSet.has(selPg)?' • مقروءة':' • لم تُقرأ بعد')}</Text>
+      <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>{pageRangeText(selPg)}</Text>
+      <Pressable onPress={()=>setSelPg(null)} style={{marginTop:8}}><Text style={{color:c.green,textAlign:'right'}}>إغلاق</Text></Pressable>
+    </View>}
+  </View>;
+  const renderGrid=(sch,setSch)=><View style={{marginTop:18,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:10}}>
+    <Text style={{color:c.text,fontWeight:'700',textAlign:'right',marginBottom:8}}>أيام القراءة (اضغط لتغيير)</Text>
+    <View style={{flexDirection:'row-reverse'}}><View style={{width:62}}/>{KP_LIST.map(([k,n])=><Text key={k} style={{flex:1,textAlign:'center',color:c.sub,fontSize:11}}>{n}</Text>)}</View>
+    {WDN.map((w,wd)=><View key={wd} style={{flexDirection:'row-reverse',alignItems:'center',marginTop:6}}>
+      <Text style={{width:62,color:c.text,fontSize:13,textAlign:'right'}}>{w}</Text>
+      {KP_LIST.map(([k])=>{const on=((sch||{})[wd]||{})[k]!==false;return <Pressable key={k} onPress={()=>toggleSlot(sch,setSch,wd,k)} style={{flex:1,alignItems:'center'}}><View style={{width:26,height:26,borderRadius:13,alignItems:'center',justifyContent:'center',backgroundColor:on?c.green:c.band}}><Text style={{color:on?'#FFFFFF':c.sub,fontSize:13}}>{on?'✓':'–'}</Text></View></Pressable>;})}
+    </View>)}
+  </View>;
   const todayLog=readLog[dstr(new Date())]||[];
   const recPct=Math.min(100,Math.round(recCount/Math.max(1,AYL.length)*100));
   const todayPagesSet=new Set();todayLog.forEach(x=>{for(let i=x.from;i<=x.to;i++)todayPagesSet.add(i);});
@@ -367,7 +409,13 @@ export default function App(){
       <Text style={{color:c.text,textAlign:'center',marginTop:14,fontSize:16}}>{MONTHS[m]} {y}</Text>
       <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:8}}>{WD.map(w=><Text key={w} style={{width:'14%',textAlign:'center',color:c.sub,fontSize:11}}>{w}</Text>)}</View>
       {rows.map((r,i)=><View key={i} style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:6}}>{r.map((v,j)=>{const mk=v&&S.set.has(y+'-'+pad2(m+1)+'-'+pad2(v));
-        return <View key={j} style={{width:'14%',alignItems:'center'}}>{v?<View style={{width:30,height:30,borderRadius:15,alignItems:'center',justifyContent:'center',backgroundColor:mk?'#FF7A00':'transparent'}}><Text style={{color:mk?'#fff':c.text}}>{v}</Text></View>:null}</View>;})}</View>)}</View>;};
+        return <Pressable key={j} onPress={()=>v&&setSelDay(y+'-'+pad2(m+1)+'-'+pad2(v))} style={{width:'14%',alignItems:'center'}}>{v?<View style={{width:30,height:30,borderRadius:15,alignItems:'center',justifyContent:'center',backgroundColor:mk?'#FF7A00':'transparent'}}><Text style={{color:mk?'#fff':c.text}}>{v}</Text></View>:null}</Pressable>;})}</View>)}
+      {selDay&&<View style={{marginTop:14,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12}}>
+        <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{'قرأت يوم '+selDay}</Text>
+        {(readLog[selDay]||[]).length===0?<Text style={{color:c.sub,textAlign:'right',marginTop:6}}>ما في قراءة مسجّلة هذا اليوم</Text>:(readLog[selDay]||[]).map((r,i)=><Text key={i} style={{color:c.sub,textAlign:'right',marginTop:6}}>{r.from===r.to?'صفحة '+r.from:'من صفحة '+r.from+' إلى '+r.to}</Text>)}
+        <Pressable onPress={()=>setSelDay(null)} style={{marginTop:8}}><Text style={{color:c.green,textAlign:'right'}}>إغلاق</Text></Pressable>
+      </View>}
+    </View>;};
   return <View onTouchStart={e=>{const t=e.nativeEvent;tp.current={x:t.pageX,y:t.pageY,t:Date.now()};}} onTouchEnd={e=>{const t=e.nativeEvent,z=tp.current;if(z.t&&Math.abs(t.pageX-z.x)<12&&Math.abs(t.pageY-z.y)<12&&Date.now()-z.t<400)poke();}} style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>
     <StatusBar barStyle="light-content"/>
     <View pointerEvents={show?'auto':'none'} style={{opacity:show?1:0,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,paddingVertical:12,backgroundColor:c.bar}}>
@@ -478,6 +526,7 @@ export default function App(){
               {[['before','قبل'],['after','بعد']].map(([v,l])=><Pressable key={v} onPress={()=>setKPray({...kPray,[key]:v})} style={{paddingVertical:6,paddingHorizontal:12,borderRadius:10,marginHorizontal:4,backgroundColor:kPray[key]===v?c.green:c.band}}><Text style={{color:kPray[key]===v?'#FFFFFF':c.text}}>{l}</Text></Pressable>)}
             </View>
           </View>)}
+          {renderGrid(kSched,setKSched)}
           <Pressable onPress={createKhatma} style={{marginTop:24,backgroundColor:c.green,borderRadius:14,paddingVertical:14,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:17}}>ابدأ الختمة</Text></Pressable>
         </>:<>
           <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>{'ختمتي الحالية'}</Text>
@@ -490,10 +539,12 @@ export default function App(){
             <Text style={{color:kst.behind>0?'#B3261E':c.green,textAlign:'right',marginTop:10,fontWeight:'700'}}>{kst.behind>0?'متأخر '+kst.behind+' صفحة، الورد اليومي زاد للتعويض':'أنت على المسار'}</Text>
           </View>
           <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>{'ورد اليوم: '+kst.daily+' صفحة'}</Text>
-          {KP_LIST.map(([key,name],idx)=><View key={key} style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:10,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12}}>
-            <View><Text style={{color:c.text,fontSize:15,textAlign:'right'}}>{name}</Text><Text style={{color:c.sub,fontSize:12,textAlign:'right'}}>{kh.prayers[key]==='after'?'بعد الصلاة':'قبل الصلاة'}</Text></View>
-            <Text style={{color:c.green,fontSize:16,fontWeight:'700'}}>{splitPages(kst.daily)[idx]+' صفحات'}</Text>
-          </View>)}
+          {KP_LIST.map(([key,name])=>{const on=kst.todayOn[key];return <View key={key} style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:10,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12}}>
+            <View><Text style={{color:c.text,fontSize:15,textAlign:'right'}}>{name}</Text><Text style={{color:c.sub,fontSize:12,textAlign:'right'}}>{on?(kh.prayers[key]==='after'?'بعد الصلاة':'قبل الصلاة'):'يوم راحة لهذه الصلاة'}</Text></View>
+            <Text style={{color:on?c.green:c.sub,fontSize:16,fontWeight:'700'}}>{on?kst.slotPages+' صفحات':'—'}</Text>
+          </View>;})}
+          {renderGrid(kh.schedule||{},setKhSched)}
+          {renderPages()}
           <Pressable onPress={()=>setView('m')} style={{marginTop:22,backgroundColor:c.green,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>متابعة القراءة</Text></Pressable>
           <Pressable onPress={()=>setView('log')} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>سجّل قراءة اليوم</Text></Pressable>
           <Pressable onPress={cancelKhatma} style={{marginTop:10,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#B3261E',fontSize:15}}>إلغاء الختمة</Text></Pressable>

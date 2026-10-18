@@ -9,7 +9,7 @@ export async function pullAll() {
     supabase.from('read_log').select('day,from_page,to_page'),
     supabase.from('bookmarks').select('page,surah,ayah,label,created_at'),
     supabase.from('user_state').select('last_page,settings').maybeSingle(),
-    supabase.from('khatmas').select('id,start_day,duration,prayers,status,end_day'),
+    supabase.from('khatmas').select('id,start_day,duration,prayers,schedule,status,end_day'),
   ]);
   const err = d.error || rl.error || bk.error || st.error || kh.error;
   if (err) throw err;
@@ -29,7 +29,7 @@ export async function pullAll() {
     last: st.data?.last_page ?? null,
     settings: st.data?.settings || {},
     khatmas: (kh.data || []).map(x => ({
-      id: x.id, start: x.start_day, days: x.duration, prayers: x.prayers || {},
+      id: x.id, start: x.start_day, days: x.duration, prayers: x.prayers || {}, schedule: x.schedule || {},
       status: x.status, endDay: x.end_day || undefined,
     })),
   };
@@ -47,7 +47,7 @@ export async function pushAll(snap) {
 
   const khRows = (snap.khatmas || []).map(k => ({
     user_id: uid, id: String(k.id), start_day: k.start, duration: k.days,
-    prayers: k.prayers || {}, status: k.status, end_day: k.endDay || null,
+    prayers: k.prayers || {}, schedule: k.schedule || {}, status: k.status, end_day: k.endDay || null,
   }));
 
   const jobs = [];

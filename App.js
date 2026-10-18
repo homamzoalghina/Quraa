@@ -64,8 +64,8 @@ function AyahLine({l,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
   // (no wrap, nothing cut). Lines are stacked one after another in the page.
   const [nw,setNw]=useState(0);
   const fam=fontFamily||'Hafs';
-  const fsEff=nw>0?fs*Math.min((aw*0.985)/nw,1.6):fs;
-  const tw=nw>0?Math.min(aw,nw*(fsEff/fs)*1.04):undefined;
+  const fsEff=nw>0?fs*Math.min((aw*0.97)/nw,1.25):fs;
+  const tw=nw>0?Math.min(aw,nw*(fsEff/fs)*1.02):undefined;
   const kids=[];
   l.w.forEach(([t,s,a,g],j)=>{
     if(j>0)kids.push(' ');
@@ -76,9 +76,9 @@ function AyahLine({l,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
   l.w.forEach(([t,s,a,g],j)=>{if(j>0)measureKids.push(' ');measureKids.push(<Text key={j}>{glyphMode?(g||t):t}</Text>);});
   return <View style={{height:lh,width:aw,alignItems:'center',justifyContent:'center'}}>
     <View pointerEvents="none" style={{position:'absolute',left:0,top:0,width:5000,opacity:0,flexDirection:'row'}}>
-      <Text allowFontScaling={false} onLayout={e=>{const w=e.nativeEvent.layout.width;if(Math.abs(w-nw)>0.5)setNw(w);}} style={{fontFamily:fam,fontSize:fs,writingDirection:'rtl',includeFontPadding:false,paddingVertical:0,paddingHorizontal:0}}>{measureKids}</Text>
+      <Text onLayout={e=>{const w=e.nativeEvent.layout.width;if(Math.abs(w-nw)>0.5)setNw(w);}} style={{fontFamily:fam,fontSize:fs,writingDirection:'rtl',includeFontPadding:false,paddingVertical:0,paddingHorizontal:0}}>{measureKids}</Text>
     </View>
-    <Text numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false} style={{width:tw,opacity:nw>0?1:0,fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{kids}</Text>
+    <Text style={{width:tw,opacity:nw>0?1:0,fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{kids}</Text>
   </View>;}
 
 function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
@@ -119,7 +119,7 @@ function Pg({p,w,h,sel,onTap,c}){
     return ()=>{active=false;};
   },[p]);
   const lh0=(h-78)/15,tight=lh0<26;
-  const maxE=MAXE[p-1]||22;const fitFs=(w-80)*0.95/maxE;const fsH=tight?Math.min(fitFs,30):Math.max(12,Math.min(fitFs,lh0/1.5,34));const fs=fontReady?Math.min((w-80)*0.985/14.3,tight?30:34):fsH,lh=tight?fs*2:Math.min(lh0,fs*(fontReady?2.5:2.4));
+  const maxE=MAXE[p-1]||22;const fitFs=(w-80)*0.95/maxE;const fs=tight?Math.min(fitFs,30):Math.max(12,Math.min(fitFs,lh0/1.5,34)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
   const sm=Math.max(10,fs*0.55);
   const runs=[];PAGES[p-1].forEach((l,i)=>{if(l.k==='a'){const last=runs[runs.length-1];if(last&&last.t==='a')last.items.push(l);else runs.push({t:'a',items:[l]});}else runs.push({t:l.k,l});});
   const body=<View>
@@ -213,7 +213,7 @@ export default function App(){
               :{bg:'#FBF8EF',page:'#FFFDF7',head:'#EAF3DE',band:'#0F5132',text:'#1B1B18',sub:'#6B6B60',green:'#0F5132',gold:'#B8901F',sel:'#F6E7B0',bar:'#0F5132'};
   const [view,setView]=useState('m'),[page,setPage]=useState(1),[sel,setSel]=useState(null),[marks,setMarks]=useState([]),[q,setQ]=useState(''),[ready,setReady]=useState(false),[toast,setToast]=useState('');
   const [menu,setMenu]=useState(false),[fab,setFab]=useState(false),[pick,setPick]=useState(null),[pin,setPin]=useState('');
-  const [hl,setHl]=useState(null),[wt,setWt]=useState(false),[hist,setHist]=useState([]),[minT,setMinT]=useState(false),[chrome,setChrome]=useState(true),[barOn,setBarOn]=useState(true),[ph,setPh]=useState(height-300),[pw,setPw]=useState(width),[days,setDays]=useState([]),[now,setNow]=useState(Date.now());
+  const [hl,setHl]=useState(null),[wt,setWt]=useState(false),[hist,setHist]=useState([]),[minT,setMinT]=useState(false),[chrome,setChrome]=useState(true),[ph,setPh]=useState(height-300),[pw,setPw]=useState(width),[days,setDays]=useState([]),[now,setNow]=useState(Date.now());
   const api=useRef({}),idle=useRef(null),daysRef=useRef([]),tp=useRef({});
   const poke=()=>setChrome(true);
   useEffect(()=>{poke();const t=setTimeout(()=>setMinT(true),1500);return()=>{clearTimeout(idle.current);clearTimeout(t);};},[]);
@@ -278,7 +278,7 @@ export default function App(){
   const o=sel&&AY.get(sel.s+':'+sel.a),key=sel&&sel.s+':'+sel.a;
   const txt=o&&o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']'+(wt&&TR[key]?'\n'+TR[key]:'');
   const mush=view==='m'||view==='s'||view==='b';
-  const show=true;const showBar=barOn||view!=='m';
+  const show=true;
   const flame=today?'#FF7A00':S.cur>0?'#FF9A3D':'#9AA09A';
   const Chip=({l,f,fam})=><Pressable onPress={f} style={{flexDirection:'row-reverse',alignItems:'center',backgroundColor:c.head,borderRadius:16,borderWidth:0.5,borderColor:c.gold,paddingVertical:7,paddingHorizontal:12}}>
     <Text style={{color:c.green,fontSize:fam?17:14,fontFamily:fam,marginLeft:4}}>{l}</Text><Ionicons name="chevron-down" size={14} color={c.green}/></Pressable>;
@@ -305,7 +305,7 @@ export default function App(){
       <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:8}}>{WD.map(w=><Text key={w} style={{width:'14%',textAlign:'center',color:c.sub,fontSize:11}}>{w}</Text>)}</View>
       {rows.map((r,i)=><View key={i} style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:6}}>{r.map((v,j)=>{const mk=v&&S.set.has(y+'-'+pad2(m+1)+'-'+pad2(v));
         return <View key={j} style={{width:'14%',alignItems:'center'}}>{v?<View style={{width:30,height:30,borderRadius:15,alignItems:'center',justifyContent:'center',backgroundColor:mk?'#FF7A00':'transparent'}}><Text style={{color:mk?'#fff':c.text}}>{v}</Text></View>:null}</View>;})}</View>)}</View>;};
-  return <View onTouchStart={e=>{const t=e.nativeEvent;tp.current={x:t.pageX,y:t.pageY,t:Date.now()};}} onTouchEnd={e=>{const t=e.nativeEvent,z=tp.current;if(z.t&&Math.abs(t.pageX-z.x)<12&&Math.abs(t.pageY-z.y)<12&&Date.now()-z.t<400){if(view==='m'&&t.pageY>(StatusBar.currentHeight||30)+110&&!(barOn&&t.pageY>height-95))setBarOn(v=>!v);}}} style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>
+  return <View onTouchStart={e=>{const t=e.nativeEvent;tp.current={x:t.pageX,y:t.pageY,t:Date.now()};}} onTouchEnd={e=>{const t=e.nativeEvent,z=tp.current;if(z.t&&Math.abs(t.pageX-z.x)<12&&Math.abs(t.pageY-z.y)<12&&Date.now()-z.t<400)poke();}} style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>
     <StatusBar barStyle="light-content"/>
     <View pointerEvents={show?'auto':'none'} style={{opacity:show?1:0,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,paddingVertical:12,backgroundColor:c.bar}}>
       <View style={{width:28}}/>
@@ -339,7 +339,7 @@ export default function App(){
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
     </View>
-    <View pointerEvents={showBar?'auto':'none'} style={{height:84,opacity:showBar?1:0}}>
+    <View pointerEvents={show?'auto':'none'} style={{height:84,opacity:show?1:0}}>
       <View style={{position:'absolute',left:12,right:12,bottom:8,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
         <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="المزيد" ic="ellipsis-horizontal"/></View>
       <Pressable onPress={()=>setView('rec')} onLongPress={()=>setFab(true)} delayLongPress={2000} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:31,backgroundColor:c.band,borderWidth:3,borderColor:(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
@@ -388,7 +388,7 @@ export default function App(){
     {!!rngStart&&!!rngEnd&&<View style={{position:'absolute',left:10,right:10,bottom:20,backgroundColor:c.page,borderWidth:1.5,borderColor:c.gold,borderRadius:16,padding:12,alignItems:'center'}}>
       <Text style={{color:c.text,marginBottom:4}}>{'عدد الآيات: '+rangeList().length}</Text>
       <View style={{flexDirection:'row-reverse',justifyContent:'space-around',alignSelf:'stretch'}}>
-        <Btn l="نسخ" f={()=>copyFlow(rangeList())}/><Btn l="مشاركة" f={()=>shareFlow(rangeList())}/><Btn l="صورة فقط" f={()=>imgFlow(rangeList())}/><Btn l="إلغاء" f={()=>{setRngStart(null);setRngEnd(null);}}/></View></View>}
+        <Btn l="نسخ" f={()=>copyFlow(rangeList())}/><Btn l="مشاركة" f={()=>shareFlow(rangeList())}/><Btn l="صورة" f={()=>imgFlow(rangeList())}/><Btn l="إلغاء" f={()=>{setRngStart(null);setRngEnd(null);}}/></View></View>}
     {!!shot&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}>{shot.p?<PageCard p={shot.p}/>:shot.list?<MultiCard list={shot.list} wi={shot.tr}/>:<ShareCard o={shot.o} wi={shot.tr}/>}</View>}
 
     <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>{setSel(null);setHl(null);}}>
@@ -398,7 +398,7 @@ export default function App(){
         <FlatList data={[0]} keyExtractor={()=>'k'} renderItem={()=><View><Text style={{fontFamily:'Hafs',fontSize:24,color:c.text,textAlign:'right',marginVertical:8}}>{o.t}</Text>
           <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text><Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></View>}/>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
-          <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة فقط" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
+          <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
   </View>;
 }

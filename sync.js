@@ -1,0 +1,79 @@
+import {supabase} from './supabase';
+
+// يجيب كل بيانات المستخدم من السحابة
+export async function pullAll() {
+  const {data: {user}} = await supabase.auth.getUser();
+  if (!user) return null;
+  const [d, rl, bk, st, kh] = await Promise.all([
+    supabase.from('reading_days').select('day'),
+    supabase.from('read_log').select('day,from_page,to_page'),
+    supabase.from('bookmarks').select('page,surah,ayah,label,created_at'),
+    supabase.from('user_state').select('last_page,settings').maybeSingle(),
+    supabase.from('khatmas').select('id,start_day,duration,prayers,status,end_day'),
+  ]);
+  const err = d.error || rl.error || bk.error || st.error || kh.error;
+  if (err) throw err;
+
+  const readLog = {};
+  (rl.data || []).forEach(x => {
+    (readLog[x.day] = readLog[x.day] || []).push({from: x.from_page, to: x.to_page});
+  });
+
+  return {
+    days: (d.data || []).map(x => x.day),
+    readLog,
+    marks: (bk.data || []).map(x => ({
+      page: x.page, s: x.surah, a: x.ayah, t: x.label || '',
+      time: Date.parse(x.created_at) || Date.now(),
+    })),
+    last: st.data?.last_page ?? null,
+    settings: st.data?.settings || {},
+    khatmas: (kh.data || []).map(x => ({
+      id: x.id, start: x.start_day, days: x.duration, prayers: x.prayers || {},
+      status: x.status, endDay: x.end_day || undefined,
+    })),
+  };
+}
+
+// يرفع كل بيانات الجهاز للسحابة (بعد ما تكون مدموجة مع السحابة)
+export async function pushAll(snap) {
+  const {data: {user}} = await supabase.auth.getUser();
+  if (!user) return;
+  const uid = user.id;
+
+  const rlRows = [];
+  Object.entries(snap.readLog || {}).forEach(([day, arr]) =>
+    arr.forEach(r => rlRows.push({user_id: uid, day, from_page: r.from, to_page: r.to})));
+
+  const khRows = (snap.khatmas || []).map(k => ({
+    user_id: uid, id: String(k.id), start_day: k.start, duration: k.days,
+    prayers: k.prayers || {}, status: k.status, end_day: k.endDay || null,
+  }));
+
+  const jobs = [];
+  if (snap.days?.length) jobs.push(
+    supabase.from('reading_days').upsert(
+      snap.days.map(day => ({user_id: uid, day})),
+      {onConflict: 'user_id,day', ignoreDuplicates: true}));
+  if (rlRows.length) jobs.push(
+    supabase.from('read_log').upsert(rlRows,
+      {onConflict: 'user_id,day,from_page,to_page', ignoreDuplicates: true}));
+  if (khRows.length) jobs.push(
+    supabase.from('khatmas').upsert(khRows, {onConflict: 'user_id,id'}));
+
+  // العلامات: نحذف القديمة ونرفع الحالية (الجهاز هو المرجع بعد الدمج)
+  jobs.push(supabase.from('bookmarks').delete().eq('user_id', uid));
+  if (snap.marks?.length) jobs.push(
+    supabase.from('bookmarks').insert(snap.marks.map(m => ({
+      user_id: uid, page: m.page, surah: m.s ?? null, ayah: m.a ?? null, label: m.t || null,
+    }))));
+
+  jobs.push(supabase.from('user_state').upsert({
+    user_id: uid, last_page: snap.last ?? null, settings: snap.settings || {},
+    updated_at: new Date().toISOString(),
+  }));
+
+  const res = await Promise.all(jobs);
+  const bad = res.find(r => r.error);
+  if (bad) throw bad.error;
+}

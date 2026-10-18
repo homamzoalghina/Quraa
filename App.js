@@ -10,6 +10,7 @@ import RNShare from 'react-native-share';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
+import {pullAll,pushAll} from './sync';
 import PAGES from './pages.json';
 import META from './chapters.json';
 import TR from './trans.json';
@@ -207,6 +208,11 @@ function PageCard({p}){
     <View style={{height:1150}}><Pg p={p} w={720} h={1150} sel={null} onTap={()=>{}} c={CL}/><Mark/></View>
     <Brand/></View>;}
 
+const KP_LIST=[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
+const splitPages=t=>{const base=Math.floor(t/5),rem=t%5;return [0,1,2,3,4].map(i=>base+(i<rem?1:0));};
+const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);
+const khatmaDoneSet=(k,readLog)=>{const set=new Set();Object.entries(readLog).forEach(([day,arr])=>{if(day<k.start)return;arr.forEach(r=>{for(let i=r.from;i<=r.to;i++)set.add(i);});});return set;};
+const khatmaStats=(k,readLog,today)=>{const done=Math.min(604,khatmaDoneSet(k,readLog).size);const remaining=604-done;const elapsed=Math.max(0,daysBetween(k.start,today));const daysLeft=Math.max(1,k.days-elapsed);const daily=Math.max(1,Math.ceil(remaining/daysLeft));const expected=Math.min(604,Math.ceil(604*(elapsed+1)/k.days));return {done,remaining,elapsed,daysLeft,daily,expected,behind:expected-done,pct:Math.round(done/604*100)};};
 export default function App(){
   const [ok]=useFonts({Hafs:require('./Hafs.ttf'),SurahHdr:require('./SurahHdr.ttf')});
   const dark=useColorScheme()==='dark',{width,height}=useWindowDimensions();
@@ -214,12 +220,44 @@ export default function App(){
               :{bg:'#FBF8EF',page:'#FFFDF7',head:'#EAF3DE',band:'#0F5132',text:'#1B1B18',sub:'#6B6B60',green:'#0F5132',gold:'#B8901F',sel:'#F6E7B0',bar:'#0F5132'};
   const [view,setView]=useState('m'),[page,setPage]=useState(1),[sel,setSel]=useState(null),[marks,setMarks]=useState([]),[q,setQ]=useState(''),[ready,setReady]=useState(false),[toast,setToast]=useState('');
   const [user,setUser]=useState(null);
-  const [member,setMember]=useState(null),[khatmaOn,setKhatmaOn]=useState(false),[readLog,setReadLog]=useState({});
+  const [member,setMember]=useState(null),[readLog,setReadLog]=useState({});
+  const [khatmas,setKhatmas]=useState([]);
+  const kh=khatmas.find(k=>k.status==='active')||null;
+  const khatmaOn=!!kh;
+  const [kDays,setKDays]=useState(30),[kCustom,setKCustom]=useState(''),[kPray,setKPray]=useState({fajr:'before',dhuhr:'before',asr:'before',maghrib:'before',isha:'before'});
   const [lgFrom,setLgFrom]=useState(''),[lgTo,setLgTo]=useState('');
   const [recCount,setRecCount]=useState(0);
   const [goal,setGoal]=useState(5);
-  useEffect(()=>{AsyncStorage.getItem('khatmaOn').then(v=>{if(v==='1')setKhatmaOn(true);}).catch(()=>{});AsyncStorage.getItem('readlog').then(v=>{if(v)setReadLog(JSON.parse(v));}).catch(()=>{});AsyncStorage.getItem('recCount').then(v=>{if(v)setRecCount(+v||0);}).catch(()=>{});AsyncStorage.getItem('goal').then(v=>{if(v)setGoal(+v||5);}).catch(()=>{});},[]);
+  useEffect(()=>{AsyncStorage.getItem('khatmas').then(v=>{if(v)setKhatmas(JSON.parse(v));}).catch(()=>{});AsyncStorage.getItem('readlog').then(v=>{if(v)setReadLog(JSON.parse(v));}).catch(()=>{});AsyncStorage.getItem('recCount').then(v=>{if(v)setRecCount(+v||0);}).catch(()=>{});AsyncStorage.getItem('goal').then(v=>{if(v)setGoal(+v||5);}).catch(()=>{});},[]);
   useEffect(()=>{if(!user){setMember(null);return;}getMembership().then(setMember).catch(()=>{});},[user]);
+  const [synced,setSynced]=useState(false);
+  useEffect(()=>{if(!kh)return;if(khatmaStats(kh,readLog,dstr(new Date())).done>=604){saveKhatmas(khatmas.map(k=>k.id===kh.id?{...k,status:'done',endDay:dstr(new Date())}:k));note('مبروك! أتممت الختمة');}},[readLog,khatmas]);
+  // عند تسجيل الدخول: نجيب بيانات السحابة وندمجها مع الجهاز
+  useEffect(()=>{setSynced(false);if(!user)return;let alive=true;
+    pullAll().then(cloud=>{
+      if(!alive||!cloud)return;
+      const nd=[...new Set([...days,...cloud.days])].sort();
+      setDays(nd);AsyncStorage.setItem('days',JSON.stringify(nd)).catch(()=>{});
+      const nl={...cloud.readLog};
+      Object.entries(readLog).forEach(([k,arr])=>{nl[k]=[...(nl[k]||[]),...arr].filter((r,i,a)=>a.findIndex(x=>x.from===r.from&&x.to===r.to)===i);});
+      setReadLog(nl);AsyncStorage.setItem('readlog',JSON.stringify(nl)).catch(()=>{});
+      const nm=[...marks];cloud.marks.forEach(m=>{if(!nm.some(x=>x.page===m.page&&x.s===m.s&&x.a===m.a))nm.push(m);});
+      saveMarks(nm);
+      if(cloud.last&&cloud.last>1&&page<=1)setPage(cloud.last);
+      const sg=cloud.settings||{};
+      if(sg.goal&&goal===5){setGoal(+sg.goal);AsyncStorage.setItem('goal',''+sg.goal).catch(()=>{});}
+      const mk=new Map();[...khatmas,...(cloud.khatmas||[])].forEach(k=>{const prev=mk.get(k.id);if(!prev||(prev.status==='active'&&k.status!=='active'))mk.set(k.id,k);});
+      saveKhatmas([...mk.values()]);
+      if((+sg.recCount||0)>recCount){setRecCount(+sg.recCount);AsyncStorage.setItem('recCount',''+sg.recCount).catch(()=>{});}
+      setSynced(true);
+    }).catch(()=>note('تعذّرت مزامنة البيانات، حاول مرة ثانية'));
+    return ()=>{alive=false};
+  },[user]);
+  // بعد المزامنة: أي تغيير يُرفع للسحابة بعد ثانية ونص
+  useEffect(()=>{if(!user||!synced)return;
+    const t=setTimeout(()=>{pushAll({days,readLog,marks,last:page,khatmas,settings:{goal,recCount}}).catch(()=>{});},1500);
+    return ()=>clearTimeout(t);
+  },[user,synced,days,readLog,marks,page,goal,khatmas,recCount]);
   useEffect(()=>{getCurrentUser().then(setUser);return onAuthChange(setUser);},[]);
   const [menu,setMenu]=useState(false),[fab,setFab]=useState(false),[pick,setPick]=useState(null),[pin,setPin]=useState('');
   const [hl,setHl]=useState(null),[wt,setWt]=useState(false),[hist,setHist]=useState([]),[minT,setMinT]=useState(false),[chrome,setChrome]=useState(true),[ph,setPh]=useState(height-300),[pw,setPw]=useState(width),[days,setDays]=useState([]),[now,setNow]=useState(Date.now());
@@ -255,14 +293,21 @@ export default function App(){
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
   const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
   const saveRead=()=>{const f=+lgFrom,t=+lgTo;if(!f||!t||f<1||f>604||t<1||t>604){note('أدخل أرقام صفحات صحيحة');return;}const a=Math.min(f,t),b=Math.max(f,t);const k=dstr(new Date());const next={...readLog,[k]:[...(readLog[k]||[]),{from:a,to:b}]};setReadLog(next);AsyncStorage.setItem('readlog',JSON.stringify(next)).catch(()=>{});markToday();setLgFrom('');setLgTo('');note('تم تسجيل قراءة اليوم');setView('home');};
-  const startKhatma=v=>{setKhatmaOn(v);AsyncStorage.setItem('khatmaOn',v?'1':'0').catch(()=>{});if(v)setView('khatma');};
+  const saveKhatmas=next=>{setKhatmas(next);AsyncStorage.setItem('khatmas',JSON.stringify(next)).catch(()=>{});};
+  const startKhatma=v=>{if(v)setView('khatma');};
+  const createKhatma=()=>{const d=+kCustom||kDays;if(!d||d<1||d>365){note('أدخل عدد أيام بين 1 و 365');return;}const k={id:String(Date.now()),start:dstr(new Date()),days:d,prayers:kPray,status:'active'};saveKhatmas([...khatmas,k]);setKCustom('');note('بدأت الختمة');};
+  const cancelKhatma=()=>{if(!kh)return;saveKhatmas(khatmas.map(k=>k.id===kh.id?{...k,status:'cancelled',endDay:dstr(new Date())}:k));note('تم إلغاء الختمة');};
+  const kst=kh?khatmaStats(kh,readLog,dstr(new Date())):null;
   const todayLog=readLog[dstr(new Date())]||[];
   const recPct=Math.min(100,Math.round(recCount/Math.max(1,AYL.length)*100));
-  const todayPages=todayLog.reduce((a,x)=>a+(x.to-x.from+1),0);
+  const todayPagesSet=new Set();todayLog.forEach(x=>{for(let i=x.from;i<=x.to;i++)todayPagesSet.add(i);});
+  const todayPages=todayPagesSet.size;
   const goalPct=Math.min(100,Math.round(todayPages/Math.max(1,goal)*100));
   const changeGoal=n=>{const v=Math.max(1,Math.min(100,n));setGoal(v);AsyncStorage.setItem('goal',''+v).catch(()=>{});};
   const premium=!!member&&(member.plan==='premium'||member.role==='owner'||member.early===true);
-  useEffect(()=>{if(view!=='m')return;const t=setTimeout(()=>{if(AppState.currentState==='active')markToday();},60000);return()=>clearTimeout(t);},[page,view]);
+  // دقيقة على الصفحة (والتطبيق مفتوح) = تُحسب الصفحة مقروءة، ويزيد الستريك
+  const autoRecord=p=>{const k=dstr(new Date());setReadLog(prev=>{const arr=prev[k]||[];if(arr.some(r=>p>=r.from&&p<=r.to))return prev;const next={...prev,[k]:[...arr,{from:p,to:p}]};AsyncStorage.setItem('readlog',JSON.stringify(next)).catch(()=>{});return next;});};
+  useEffect(()=>{if(view!=='m')return;const p=page;const t=setTimeout(()=>{if(AppState.currentState==='active'){markToday();autoRecord(p);}},60000);return()=>clearTimeout(t);},[page,view]);
   const S=useMemo(()=>stats(days,now),[days,now]);
   const today=S.set.has(dstr(new Date(now)));
   const endDay=new Date(now);endDay.setHours(24,0,0,0);
@@ -386,11 +431,11 @@ export default function App(){
 
         <View style={{marginTop:14,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:18}}>
           <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>ختمتي الحالية</Text>
-          {khatmaOn?<>
-            <Text style={{color:c.green,fontSize:22,fontWeight:'700',marginTop:6}}>{KP+'%'}</Text>
-            <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:12,overflow:'hidden'}}><View style={{width:KP+'%',height:10,backgroundColor:c.green}}/></View>
-            <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:12}}><Text style={{color:c.sub}}>{'المقروءة: '+page+' من 604'}</Text><Text style={{color:c.sub}}>{'المتبقي: '+(604-page)+' صفحة'}</Text></View>
-            <Pressable onPress={()=>setView('m')} style={{marginTop:14,backgroundColor:c.green,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>متابعة الختمة</Text></Pressable>
+          {kh?<>
+            <Text style={{color:c.green,fontSize:22,fontWeight:'700',marginTop:6}}>{kst.pct+'%'}</Text>
+            <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:12,overflow:'hidden'}}><View style={{width:kst.pct+'%',height:10,backgroundColor:c.green}}/></View>
+            <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:12}}><Text style={{color:c.sub}}>{'المقروءة: '+kst.done+' من 604'}</Text><Text style={{color:c.sub}}>{'المتبقي: '+kst.remaining+' صفحة'}</Text></View>
+            <Pressable onPress={()=>setView('khatma')} style={{marginTop:14,backgroundColor:c.green,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>متابعة الختمة</Text></Pressable>
           </>:<>
             <Text style={{color:c.sub,textAlign:'right',marginTop:8,lineHeight:22}}>لم تبدأ بأي ختمة بعد. هل تريد البدء بختمة؟</Text>
             <View style={{flexDirection:'row-reverse',marginTop:14}}>
@@ -418,6 +463,50 @@ export default function App(){
         </>:<Text style={{color:c.sub,marginTop:20}}>لست مسجّلاً الدخول</Text>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:16,padding:8}}><Text style={{color:c.green,fontSize:15}}>رجوع</Text></Pressable>
       </ScrollView>}
+      {view==='khatma'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
+        {!kh?<>
+          <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>ابدأ ختمة جديدة</Text>
+          <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right',marginTop:20}}>مدة الختمة</Text>
+          <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:10,gap:8}}>
+            {[7,10,15,30].map(d=><Pressable key={d} onPress={()=>{setKDays(d);setKCustom('');}} style={{paddingVertical:10,paddingHorizontal:16,borderRadius:12,borderWidth:1.5,borderColor:c.gold,backgroundColor:!kCustom&&kDays===d?c.green:c.head}}><Text style={{color:!kCustom&&kDays===d?'#FFFFFF':c.text,fontSize:15}}>{d+' يوم'}</Text></Pressable>)}
+          </View>
+          <TextInput value={kCustom} onChangeText={setKCustom} keyboardType="number-pad" placeholder="عدد أيام مخصص" placeholderTextColor={c.sub} style={{marginTop:10,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,color:c.text,textAlign:'center'}}/>
+          <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right',marginTop:22}}>قراءة الورد</Text>
+          {KP_LIST.map(([key,name])=><View key={key} style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:10,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12}}>
+            <Text style={{color:c.text,fontSize:15}}>{name}</Text>
+            <View style={{flexDirection:'row-reverse'}}>
+              {[['before','قبل'],['after','بعد']].map(([v,l])=><Pressable key={v} onPress={()=>setKPray({...kPray,[key]:v})} style={{paddingVertical:6,paddingHorizontal:12,borderRadius:10,marginHorizontal:4,backgroundColor:kPray[key]===v?c.green:c.band}}><Text style={{color:kPray[key]===v?'#FFFFFF':c.text}}>{l}</Text></Pressable>)}
+            </View>
+          </View>)}
+          <Pressable onPress={createKhatma} style={{marginTop:24,backgroundColor:c.green,borderRadius:14,paddingVertical:14,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:17}}>ابدأ الختمة</Text></Pressable>
+        </>:<>
+          <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>{'ختمتي الحالية'}</Text>
+          <Text style={{color:c.sub,textAlign:'right',marginTop:4}}>{'المدة: '+kh.days+' يوم • بدأت '+kh.start}</Text>
+          <View style={{marginTop:16,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:18}}>
+            <Text style={{color:c.green,fontSize:26,fontWeight:'700'}}>{kst.pct+'%'}</Text>
+            <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:10,overflow:'hidden'}}><View style={{width:kst.pct+'%',height:10,backgroundColor:c.green}}/></View>
+            <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:12}}><Text style={{color:c.sub}}>{'المقروءة: '+kst.done}</Text><Text style={{color:c.sub}}>{'المتبقي: '+kst.remaining}</Text></View>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:10}}>{'الأيام المتبقية: '+kst.daysLeft}</Text>
+            <Text style={{color:kst.behind>0?'#B3261E':c.green,textAlign:'right',marginTop:10,fontWeight:'700'}}>{kst.behind>0?'متأخر '+kst.behind+' صفحة، الورد اليومي زاد للتعويض':'أنت على المسار'}</Text>
+          </View>
+          <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>{'ورد اليوم: '+kst.daily+' صفحة'}</Text>
+          {KP_LIST.map(([key,name],idx)=><View key={key} style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:10,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12}}>
+            <View><Text style={{color:c.text,fontSize:15,textAlign:'right'}}>{name}</Text><Text style={{color:c.sub,fontSize:12,textAlign:'right'}}>{kh.prayers[key]==='after'?'بعد الصلاة':'قبل الصلاة'}</Text></View>
+            <Text style={{color:c.green,fontSize:16,fontWeight:'700'}}>{splitPages(kst.daily)[idx]+' صفحات'}</Text>
+          </View>)}
+          <Pressable onPress={()=>setView('m')} style={{marginTop:22,backgroundColor:c.green,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>متابعة القراءة</Text></Pressable>
+          <Pressable onPress={()=>setView('log')} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>سجّل قراءة اليوم</Text></Pressable>
+          <Pressable onPress={cancelKhatma} style={{marginTop:10,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#B3261E',fontSize:15}}>إلغاء الختمة</Text></Pressable>
+        </>}
+        {khatmas.filter(k=>k.status!=='active').length>0&&<View style={{marginTop:28}}>
+          <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right'}}>الختمات السابقة</Text>
+          {khatmas.filter(k=>k.status!=='active').map(k=><View key={k.id} style={{marginTop:10,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12}}>
+            <Text style={{color:c.text,textAlign:'right'}}>{(k.status==='done'?'ختمة مكتملة':'ختمة ملغاة')+' • '+k.days+' يوم'}</Text>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:4}}>{k.start+(k.endDay?' إلى '+k.endDay:'')}</Text>
+          </View>)}
+        </View>}
+        <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
+      </ScrollView>}
       {view==='log'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
         <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>سجّل قراءة اليوم</Text>
         <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>اكتب الصفحات اللي قرأتها اليوم</Text>
@@ -438,7 +527,7 @@ export default function App(){
         {todayLog.length>0&&<View style={{marginTop:24}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>قرأت اليوم</Text>{todayLog.map((x,i)=><Text key={i} style={{color:c.sub,textAlign:'right',marginTop:6}}>{'من صفحة '+x.from+' إلى '+x.to}</Text>)}</View>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
-      {!mush&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
+      {!mush&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
     </View>

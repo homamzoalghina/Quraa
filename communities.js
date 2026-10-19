@@ -1,11 +1,23 @@
 import {supabase} from './supabase';
 
+async function uid() {
+  const {data: {user}} = await supabase.auth.getUser();
+  return user?.id || null;
+}
 export async function canCreateCommunity() {
   const {data, error} = await supabase.rpc('can_create_community');
   return !error && data === true;
 }
-export async function createCommunity(name, description) {
-  const {error} = await supabase.rpc('create_community', {p_name: name, p_desc: description || null});
+export async function createCommunity(name, description, visibility) {
+  const {error} = await supabase.rpc('create_community', {p_name: name, p_desc: description || null, p_vis: visibility || 'public'});
+  if (error) throw error;
+}
+export async function updateCommunity(id, name, description, visibility) {
+  const {error} = await supabase.rpc('update_community', {p_id: id, p_name: name, p_desc: description || null, p_vis: visibility});
+  if (error) throw error;
+}
+export async function deleteCommunity(id) {
+  const {error} = await supabase.rpc('delete_community', {p_id: id});
   if (error) throw error;
 }
 export async function reviewCommunity(id, approve, reason) {
@@ -13,7 +25,14 @@ export async function reviewCommunity(id, approve, reason) {
   if (error) throw error;
 }
 export async function listApproved() {
-  const {data, error} = await supabase.from('communities').select('id,name,description').eq('status', 'approved').order('created_at', {ascending: false});
+  const {data, error} = await supabase.from('communities').select('id,name,description,visibility')
+    .eq('status', 'approved').eq('visibility', 'public').order('created_at', {ascending: false});
+  if (error) throw error;
+  return data || [];
+}
+export async function searchCommunities(q) {
+  const {data, error} = await supabase.from('communities').select('id,name,description,visibility')
+    .eq('status', 'approved').eq('visibility', 'public').ilike('name', '%' + q + '%').limit(30);
   if (error) throw error;
   return data || [];
 }
@@ -23,12 +42,29 @@ export async function listPending() {
   return data || [];
 }
 export async function myCommunities() {
-  const {data, error} = await supabase.from('community_members').select('role, communities(id,name,description,status)');
+  const {data, error} = await supabase.from('community_members').select('role, communities(id,name,description,visibility,status)');
   if (error) throw error;
   return (data || []).filter(r => r.communities).map(r => ({...r.communities, role: r.role}));
 }
-export async function joinCommunity(id) {
-  const {error} = await supabase.rpc('join_community', {p_id: id});
+export async function requestJoin(id) {
+  const {data, error} = await supabase.rpc('request_join', {p_id: id});
+  if (error) throw error;
+  return data;
+}
+export async function myJoinStatus(communityId) {
+  const u = await uid();
+  if (!u) return null;
+  const {data} = await supabase.from('community_join_requests').select('status').eq('community_id', communityId).eq('user_id', u).maybeSingle();
+  return data?.status || null;
+}
+export async function listRequests(communityId) {
+  const {data, error} = await supabase.from('community_join_requests').select('user_id,status,created_at')
+    .eq('community_id', communityId).eq('status', 'pending').order('created_at', {ascending: true});
+  if (error) throw error;
+  return data || [];
+}
+export async function reviewJoin(communityId, userId, approve) {
+  const {error} = await supabase.rpc('review_join', {p_community: communityId, p_user: userId, p_approve: approve});
   if (error) throw error;
 }
 export async function leaveCommunity(id) {
@@ -56,7 +92,6 @@ export async function isGroupMember(groupId) {
   const {data} = await supabase.rpc('is_group_member', {g: groupId});
   return data === true;
 }
-// منشورات المجتمع (groupId = null) أو منشورات مجموعة
 export async function listPosts(communityId, groupId) {
   let q = supabase.from('posts').select('id,body,author_id,created_at,group_id').eq('community_id', communityId);
   q = groupId ? q.eq('group_id', groupId) : q.is('group_id', null);
@@ -65,8 +100,8 @@ export async function listPosts(communityId, groupId) {
   return data || [];
 }
 export async function createPost(communityId, groupId, body) {
-  const {data: {user}} = await supabase.auth.getUser();
-  const {error} = await supabase.from('posts').insert({community_id: communityId, group_id: groupId || null, author_id: user.id, body});
+  const u = await uid();
+  const {error} = await supabase.from('posts').insert({community_id: communityId, group_id: groupId || null, author_id: u, body});
   if (error) throw error;
 }
 export async function deletePost(id) {
@@ -74,12 +109,10 @@ export async function deletePost(id) {
   if (error) throw error;
 }
 export async function reportPost(postId, reason) {
-  const {data: {user}} = await supabase.auth.getUser();
-  const {error} = await supabase.from('reports').insert({post_id: postId, reporter_id: user.id, reason: reason || null});
+  const u = await uid();
+  const {error} = await supabase.from('reports').insert({post_id: postId, reporter_id: u, reason: reason || null});
   if (error) throw error;
 }
-
-// البلاغات المفتوحة (للمدير العام)
 export async function listOpenReports() {
   const {data, error} = await supabase.from('reports')
     .select('id,reason,created_at,post_id,posts(id,body,community_id,author_id)')

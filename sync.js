@@ -6,17 +6,17 @@ export async function pullAll() {
   if (!user) return null;
   const [d, rl, bk, st, kh] = await Promise.all([
     supabase.from('reading_days').select('day'),
-    supabase.from('read_log').select('day,from_page,to_page'),
+    supabase.from('read_log').select('day,from_page,to_page,t'),
     supabase.from('bookmarks').select('page,surah,ayah,label,created_at'),
     supabase.from('user_state').select('last_page,settings').maybeSingle(),
-    supabase.from('khatmas').select('id,start_day,duration,prayers,schedule,status,end_day'),
+    supabase.from('khatmas').select('id,name,created_ms,start_day,duration,prayers,schedule,status,end_day'),
   ]);
   const err = d.error || rl.error || bk.error || st.error || kh.error;
   if (err) throw err;
 
   const readLog = {};
   (rl.data || []).forEach(x => {
-    (readLog[x.day] = readLog[x.day] || []).push({from: x.from_page, to: x.to_page});
+    (readLog[x.day] = readLog[x.day] || []).push({from: x.from_page, to: x.to_page, t: x.t || undefined});
   });
 
   return {
@@ -29,7 +29,7 @@ export async function pullAll() {
     last: st.data?.last_page ?? null,
     settings: st.data?.settings || {},
     khatmas: (kh.data || []).map(x => ({
-      id: x.id, start: x.start_day, days: x.duration, prayers: x.prayers || {}, schedule: x.schedule || {},
+      id: x.id, name: x.name || undefined, createdAt: x.created_ms ? Number(x.created_ms) : undefined, start: x.start_day, days: x.duration, prayers: x.prayers || {}, schedule: x.schedule || {},
       status: x.status, endDay: x.end_day || undefined,
     })),
   };
@@ -43,10 +43,10 @@ export async function pushAll(snap) {
 
   const rlRows = [];
   Object.entries(snap.readLog || {}).forEach(([day, arr]) =>
-    arr.forEach(r => rlRows.push({user_id: uid, day, from_page: r.from, to_page: r.to})));
+    arr.forEach(r => rlRows.push({user_id: uid, day, from_page: r.from, to_page: r.to, t: r.t || null})));
 
   const khRows = (snap.khatmas || []).map(k => ({
-    user_id: uid, id: String(k.id), start_day: k.start, duration: k.days,
+    user_id: uid, id: String(k.id), name: k.name || null, created_ms: k.createdAt || null, start_day: k.start, duration: k.days,
     prayers: k.prayers || {}, schedule: k.schedule || {}, status: k.status, end_day: k.endDay || null,
   }));
 

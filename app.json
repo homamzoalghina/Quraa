@@ -11,7 +11,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./icon.png",
         "backgroundColor": "#0F5132"
-      }
+      },
+      "edgeToEdgeEnabled": false
     },
     "plugins": [
       "expo-notifications"

@@ -93,15 +93,25 @@ export async function isGroupMember(groupId) {
   return data === true;
 }
 export async function listPosts(communityId, groupId) {
-  let q = supabase.from('posts').select('id,body,author_id,created_at,group_id').eq('community_id', communityId);
+  let q = supabase.from('posts').select('id,body,author_id,author_name,created_at,group_id').eq('community_id', communityId);
   q = groupId ? q.eq('group_id', groupId) : q.is('group_id', null);
   const {data, error} = await q.order('created_at', {ascending: false}).limit(100);
   if (error) throw error;
   return data || [];
 }
-export async function createPost(communityId, groupId, body) {
+export async function createPost(communityId, groupId, body, authorName) {
   const u = await uid();
-  const {error} = await supabase.from('posts').insert({community_id: communityId, group_id: groupId || null, author_id: u, body});
+  const {error} = await supabase.from('posts').insert({community_id: communityId, group_id: groupId || null, author_id: u, body, author_name: authorName || null});
+  if (error) throw error;
+}
+export async function listComments(postId) {
+  const {data, error} = await supabase.from('comments').select('id,body,author_name,created_at').eq('post_id', postId).order('created_at', {ascending: true});
+  if (error) throw error;
+  return data || [];
+}
+export async function addComment(postId, body, authorName) {
+  const u = await uid();
+  const {error} = await supabase.from('comments').insert({post_id: postId, author_id: u, body, author_name: authorName || null});
   if (error) throw error;
 }
 export async function deletePost(id) {

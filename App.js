@@ -237,9 +237,10 @@ export default function App(){
   const [user,setUser]=useState(null);
   const [member,setMember]=useState(null),[readLog,setReadLog]=useState({});
   const [khatmas,setKhatmas]=useState([]);
-  const kh=khatmas.find(k=>k.status==='active')||null;
+  const kh=khatmas.find(k=>k.id===selKh&&k.status==='active')||khatmas.find(k=>k.status==='active')||null;
   const khatmaOn=!!kh;
   const [selDay,setSelDay]=useState(null),[kSched,setKSched]=useState({}),[selPg,setSelPg]=useState(null);
+  const [selKh,setSelKh]=useState(null),[kNew,setKNew]=useState(false),[kEdit,setKEdit]=useState(false);
   const [kDays,setKDays]=useState(30),[kCustom,setKCustom]=useState(''),[kPray,setKPray]=useState({fajr:'before',dhuhr:'before',asr:'before',maghrib:'before',isha:'before'});
   const [lgFrom,setLgFrom]=useState(''),[lgTo,setLgTo]=useState('');
   const [recCount,setRecCount]=useState(0);
@@ -303,7 +304,7 @@ export default function App(){
   const copyFlow=L=>{if(!L.length)return;trChoice('نسخ',wi=>{Clipboard.setStringAsync(fmtText(L,wi));note('تم النسخ');});};
   const shareFlow=L=>{if(!L.length)return;trChoice('مشاركة',wi=>{Share.share({message:fmtText(L,wi)+'\nقُرّاء'}).catch(()=>{});});};
   const imgFlow=L=>{if(!L.length)return;const mk=wi=>L.length===1?{o:L[0],tr:wi}:{list:L,tr:wi};
-    choose('صورة',[{l:'مع النص',f:()=>{setChoice(null);trChoice('الصورة مع النص',wi=>sendShot(mk(wi),fmtText(L,wi)+'\nقُرّاء'));}},{l:'الصورة لحالها',f:()=>{setChoice(null);trChoice('الصورة',wi=>sendShot(mk(wi)));}}]);};
+    choose('صورة',[{l:'مع النص',f:()=>{setChoice(null);trChoice('الصورة مع النص',wi=>sendShot(mk(wi),fmtText(L,wi)+'\nقُرّاء'));}},{l:'صورة فقط',f:()=>{setChoice(null);trChoice('الصورة',wi=>sendShot(mk(wi)));}}]);};
   const pageFlow=(p,cap)=>choose('مشاركة الصفحة',[{l:'صورة فقط',f:()=>{setChoice(null);sendShot({p});}},{l:'صورة مع النص',f:()=>{setChoice(null);const tx=PAGES[p-1].filter(l=>l.k==='a').map(l=>l.w.map(w=>w[0]).join(' ')).join('\n');sendShot({p},cap+'\n'+tx);}}]);
   const closeSheet=()=>{setSel(null);setHl(null);};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
@@ -311,11 +312,12 @@ export default function App(){
   const saveRead=()=>{const f=+lgFrom,t=+lgTo;if(!f||!t||f<1||f>604||t<1||t>604){note('أدخل أرقام صفحات صحيحة');return;}const a=Math.min(f,t),b=Math.max(f,t);const k=dstr(new Date());const next={...readLog,[k]:[...(readLog[k]||[]),{from:a,to:b}]};setReadLog(next);AsyncStorage.setItem('readlog',JSON.stringify(next)).catch(()=>{});markToday();setLgFrom('');setLgTo('');note('تم تسجيل قراءة اليوم');setView('home');};
   const saveKhatmas=next=>{setKhatmas(next);AsyncStorage.setItem('khatmas',JSON.stringify(next)).catch(()=>{});};
   const startKhatma=v=>{if(v)setView('khatma');};
-  const createKhatma=()=>{const d=+kCustom||kDays;if(!d||d<1||d>365){note('أدخل عدد أيام بين 1 و 365');return;}const k={id:String(Date.now()),start:dstr(new Date()),days:d,prayers:kPray,schedule:kSched,status:'active'};saveKhatmas([...khatmas,k]);setKCustom('');note('بدأت الختمة');};
+  const createKhatma=()=>{const d=+kCustom||kDays;if(!d||d<1||d>365){note('أدخل عدد أيام بين 1 و 365');return;}const k={id:String(Date.now()),start:dstr(new Date()),days:d,prayers:kPray,schedule:kSched,status:'active'};saveKhatmas([...khatmas,k]);setSelKh(k.id);setKNew(false);setKEdit(false);setKCustom('');note('بدأت الختمة');};
   const cancelKhatma=()=>{if(!kh)return;saveKhatmas(khatmas.map(k=>k.id===kh.id?{...k,status:'cancelled',endDay:dstr(new Date())}:k));note('تم إلغاء الختمة');};
   const kst=kh?khatmaStats(kh,readLog,dstr(new Date())):null;
   const toggleSlot=(sch,setSch,wd,key)=>{const cur=(sch||{})[wd]||{};const on=cur[key]!==false;setSch({...(sch||{}),[wd]:{...cur,[key]:!on}});};
   const setKhSched=next=>saveKhatmas(khatmas.map(k=>k.id===kh.id?{...k,schedule:next}:k));
+  const updateKh=patch=>saveKhatmas(khatmas.map(k=>k.id===kh.id?{...k,...patch}:k));
   const pageRangeText=p=>{const seen=[];(PAGES[p-1]||[]).forEach(l=>{if(l.k!=='a')return;l.w.forEach(w=>{if(MARK.test(w[0]))return;const key=w[1]+':'+w[2];if(!seen.includes(key))seen.push(key);});});if(!seen.length)return '';const f=seen[0].split(':').map(Number),la=seen[seen.length-1].split(':').map(Number);const a=CH[f[0]-1].n+' '+f[1],b=CH[la[0]-1].n+' '+la[1];return a===b?a:a+' - '+b;};
   const khReadSet=kh?khatmaDoneSet(kh,readLog):new Set();
   const renderPages=()=><View style={{marginTop:22}}>
@@ -402,7 +404,7 @@ export default function App(){
     const cells=[...Array(off).fill(null),...Array.from({length:n},(_,i)=>i+1)];while(cells.length%7)cells.push(null);
     const rows=[];for(let i=0;i<cells.length;i+=7)rows.push(cells.slice(i,i+7));
     const Row=({a,b})=><View style={{flexDirection:'row-reverse',justifyContent:'space-between',paddingVertical:8,borderBottomWidth:0.5,borderColor:c.sub}}><Text style={{color:c.text,fontSize:16}}>{a}</Text><Text style={{color:c.green,fontSize:16}}>{b}</Text></View>;
-    return <View style={{flex:1,padding:16}}>
+    return <ScrollView contentContainerStyle={{padding:16,paddingBottom:40}}>
       <View style={{alignItems:'center',marginBottom:12}}><Ionicons name="flame" size={64} color={flame}/><Text style={{color:c.text,fontSize:34,fontWeight:'bold'}}>{S.cur}</Text>
         <Text style={{color:c.sub}}>{today?'أحسنت، قرأت اليوم':S.cur>0?'اقرأ اليوم لتحافظ على الشعلة':'ابدأ اليوم سلسلة جديدة'}</Text></View>
       <Row a="السلسلة الحالية" b={S.cur+' يوم'}/><Row a="أطول سلسلة" b={S.best+' يوم'}/><Row a="إجمالي أيام القراءة" b={S.total+' يوم'}/>
@@ -415,7 +417,7 @@ export default function App(){
         {(readLog[selDay]||[]).length===0?<Text style={{color:c.sub,textAlign:'right',marginTop:6}}>ما في قراءة مسجّلة هذا اليوم</Text>:(readLog[selDay]||[]).map((r,i)=><Text key={i} style={{color:c.sub,textAlign:'right',marginTop:6}}>{r.from===r.to?'صفحة '+r.from:'من صفحة '+r.from+' إلى '+r.to}</Text>)}
         <Pressable onPress={()=>setSelDay(null)} style={{marginTop:8}}><Text style={{color:c.green,textAlign:'right'}}>إغلاق</Text></Pressable>
       </View>}
-    </View>;};
+    </ScrollView>;};
   return <View onTouchStart={e=>{const t=e.nativeEvent;tp.current={x:t.pageX,y:t.pageY,t:Date.now()};}} onTouchEnd={e=>{const t=e.nativeEvent,z=tp.current;if(z.t&&Math.abs(t.pageX-z.x)<12&&Math.abs(t.pageY-z.y)<12&&Date.now()-z.t<400)poke();}} style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>
     <StatusBar barStyle="light-content"/>
     <View pointerEvents={show?'auto':'none'} style={{opacity:show?1:0,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,paddingVertical:12,backgroundColor:c.bar}}>
@@ -512,7 +514,7 @@ export default function App(){
         <Pressable onPress={()=>setView('home')} style={{marginTop:16,padding:8}}><Text style={{color:c.green,fontSize:15}}>رجوع</Text></Pressable>
       </ScrollView>}
       {view==='khatma'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
-        {!kh?<>
+        {(!kh||kNew)?<>
           <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>ابدأ ختمة جديدة</Text>
           <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right',marginTop:20}}>مدة الختمة</Text>
           <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:10,gap:8}}>
@@ -529,6 +531,10 @@ export default function App(){
           {renderGrid(kSched,setKSched)}
           <Pressable onPress={createKhatma} style={{marginTop:24,backgroundColor:c.green,borderRadius:14,paddingVertical:14,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:17}}>ابدأ الختمة</Text></Pressable>
         </>:<>
+          <View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8,marginBottom:12}}>
+            {khatmas.filter(k=>k.status==='active').map((k,i)=><Pressable key={k.id} onPress={()=>{setSelKh(k.id);setKNew(false);setKEdit(false);}} style={{paddingVertical:8,paddingHorizontal:14,borderRadius:12,borderWidth:1.5,borderColor:c.gold,backgroundColor:kh.id===k.id?c.green:c.head}}><Text style={{color:kh.id===k.id?'#FFFFFF':c.text}}>{'ختمة '+(i+1)+' • '+k.days+' يوم'}</Text></Pressable>)}
+            <Pressable onPress={()=>{setKNew(true);setKEdit(false);}} style={{paddingVertical:8,paddingHorizontal:14,borderRadius:12,borderWidth:1.5,borderColor:c.green}}><Text style={{color:c.green}}>+ ختمة جديدة</Text></Pressable>
+          </View>
           <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>{'ختمتي الحالية'}</Text>
           <Text style={{color:c.sub,textAlign:'right',marginTop:4}}>{'المدة: '+kh.days+' يوم • بدأت '+kh.start}</Text>
           <View style={{marginTop:16,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:18}}>
@@ -543,7 +549,15 @@ export default function App(){
             <View><Text style={{color:c.text,fontSize:15,textAlign:'right'}}>{name}</Text><Text style={{color:c.sub,fontSize:12,textAlign:'right'}}>{on?(kh.prayers[key]==='after'?'بعد الصلاة':'قبل الصلاة'):'يوم راحة لهذه الصلاة'}</Text></View>
             <Text style={{color:on?c.green:c.sub,fontSize:16,fontWeight:'700'}}>{on?kst.slotPages+' صفحات':'—'}</Text>
           </View>;})}
-          {renderGrid(kh.schedule||{},setKhSched)}
+          <Pressable onPress={()=>setKEdit(!kEdit)} style={{marginTop:14,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>{kEdit?'إغلاق التعديل':'تعديل الختمة'}</Text></Pressable>
+          {kEdit&&<View style={{marginTop:14,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:14}}>
+            <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>مدة الختمة</Text>
+            <View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8,marginTop:8}}>{[7,10,15,30].map(d=><Pressable key={d} onPress={()=>updateKh({days:d})} style={{paddingVertical:8,paddingHorizontal:14,borderRadius:12,borderWidth:1.5,borderColor:c.gold,backgroundColor:kh.days===d?c.green:c.band}}><Text style={{color:kh.days===d?'#FFFFFF':c.text}}>{d+' يوم'}</Text></Pressable>)}</View>
+            <TextInput placeholder="عدد أيام مخصص (اكتب ثم اخرج من الخانة)" placeholderTextColor={c.sub} keyboardType="number-pad" onEndEditing={e=>{const v=+e.nativeEvent.text;if(v>=1&&v<=365)updateKh({days:v});}} style={{marginTop:10,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'center'}}/>
+            <Text style={{color:c.text,fontWeight:'700',textAlign:'right',marginTop:16}}>قراءة الورد</Text>
+            {KP_LIST.map(([key,name])=><View key={key} style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:8}}><Text style={{color:c.text}}>{name}</Text><View style={{flexDirection:'row-reverse'}}>{[['before','قبل'],['after','بعد']].map(([v,l])=><Pressable key={v} onPress={()=>updateKh({prayers:{...kh.prayers,[key]:v}})} style={{paddingVertical:6,paddingHorizontal:12,borderRadius:10,marginHorizontal:4,backgroundColor:kh.prayers[key]===v?c.green:c.band}}><Text style={{color:kh.prayers[key]===v?'#FFFFFF':c.text}}>{l}</Text></Pressable>)}</View></View>)}
+            {renderGrid(kh.schedule||{},setKhSched)}
+          </View>}
           {renderPages()}
           <Pressable onPress={()=>setView('m')} style={{marginTop:22,backgroundColor:c.green,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>متابعة القراءة</Text></Pressable>
           <Pressable onPress={()=>setView('log')} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>سجّل قراءة اليوم</Text></Pressable>

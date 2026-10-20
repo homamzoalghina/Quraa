@@ -186,3 +186,48 @@ export async function manageMember(communityId, userId, action) {
   const {error} = await supabase.rpc('manage_member', {p_community: communityId, p_user: userId, p_action: action});
   if (error) throw error;
 }
+
+// رمز الدعوة: المدة بالأيام، وعدد من يستخدمه
+export async function createInviteCode(communityId, days, maxUses) {
+  const {data, error} = await supabase.rpc('create_invite2', {p_community: communityId, p_days: days, p_max: maxUses});
+  if (error) throw error;
+  return data;
+}
+
+// ---- المجموعات (groups v1) ----
+export async function requestGroupJoin(groupId) {
+  const {data, error} = await supabase.rpc('request_group_join', {p_group: groupId});
+  if (error) throw error;
+  return data;
+}
+export async function myGroupStatus(groupId) {
+  const u = await uid();
+  if (!u) return null;
+  const {data} = await supabase.from('group_join_requests').select('status').eq('group_id', groupId).eq('user_id', u).maybeSingle();
+  return data?.status || null;
+}
+export async function listGroupRequests(groupId) {
+  const {data, error} = await supabase.from('group_join_requests').select('user_id,display_name,status,created_at')
+    .eq('group_id', groupId).eq('status', 'pending').order('created_at', {ascending: true});
+  if (error) throw error;
+  return data || [];
+}
+export async function reviewGroupJoin(groupId, userId, approve) {
+  const {error} = await supabase.rpc('review_group_join', {p_group: groupId, p_user: userId, p_approve: approve});
+  if (error) throw error;
+}
+export async function listGroupMessages(groupId) {
+  const {data, error} = await supabase.from('group_messages').select('id,body,author_id,author_name,created_at')
+    .eq('group_id', groupId).order('created_at', {ascending: true}).limit(200);
+  if (error) throw error;
+  return data || [];
+}
+export async function sendGroupMessage(groupId, body, authorName) {
+  const u = await uid();
+  const {error} = await supabase.from('group_messages').insert({group_id: groupId, author_id: u, body, author_name: authorName || null});
+  if (error) throw error;
+}
+export async function deleteGroupMessage(id) {
+  const {error} = await supabase.from('group_messages').delete().eq('id', id);
+  if (error) throw error;
+}

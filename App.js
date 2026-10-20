@@ -353,7 +353,7 @@ function AppInner(){
   const [showNewCom,setShowNewCom]=useState(false),[nName,setNName]=useState(''),[nDesc,setNDesc]=useState(''),[nVis,setNVis]=useState('public');
   const [comQ,setComQ]=useState(''),[comRes,setComRes]=useState([]);
   const [selC,setSelC]=useState(null),[cRole,setCRole]=useState(null),[cGroups,setCGroups]=useState([]),[cPosts,setCPosts]=useState([]),[cReqs,setCReqs]=useState([]),[cJoin,setCJoin]=useState(null),[cEdit,setCEdit]=useState(false),[eName,setEName]=useState(''),[eDesc,setEDesc]=useState(''),[eVis,setEVis]=useState('public');
-  const [selG,setSelG]=useState(null),[gPosts,setGPosts]=useState([]),[gMember,setGMember]=useState(false);
+  const [selG,setSelG]=useState(null),[gPosts,setGPosts]=useState([]),[gMember,setGMember]=useState(false),[gMsgs,setGMsgs]=useState([]),[gStatus,setGStatus]=useState(null),[gReqs,setGReqs]=useState([]),[gText,setGText]=useState('');
   const [postText,setPostText]=useState(''),[gName,setGName]=useState(''),[gDesc,setGDesc]=useState('');
   const act=(fn,ok)=>fn().then(()=>note(ok)).catch(e=>note(e&&e.message?e.message:'حدث خطأ، حاول مرة ثانية'));
   const loadCom=()=>{if(!user)return;CM.canCreateCommunity().then(setCanMakeCom).catch(()=>{});CM.myCommunities().then(setMyComs).catch(()=>{});CM.listApproved().then(setDiscover).catch(()=>{});if(member&&member.role==='owner'){CM.listPending().then(setPendingComs).catch(()=>{});CM.listOpenReports().then(setReports).catch(()=>{});}};
@@ -366,7 +366,7 @@ function AppInner(){
     return false;});
     return()=>sub.remove();},[view,kDetail,kCreating]);
   const refreshC=c=>{CM.myRole(c.id).then(setCRole).catch(()=>{});CM.listGroups(c.id).then(setCGroups).catch(()=>{});CM.listPosts(c.id,null).then(setCPosts).catch(()=>{});CM.myJoinStatus(c.id).then(setCJoin).catch(()=>{});CM.listRequests(c.id).then(setCReqs).catch(()=>setCReqs([]));};
-  const refreshG=g=>{CM.isGroupMember(g.id).then(setGMember).catch(()=>{});CM.listPosts(selC.id,g.id).then(setGPosts).catch(()=>{});};
+  const refreshG=g=>{CM.isGroupMember(g.id).then(setGMember).catch(()=>{});CM.listGroupMessages(g.id).then(setGMsgs).catch(()=>setGMsgs([]));CM.myGroupStatus(g.id).then(setGStatus).catch(()=>{});CM.listGroupRequests(g.id).then(setGReqs).catch(()=>setGReqs([]));};
   const openCom=c=>{setSelC(c);setCRole(null);setCReqs([]);setCJoin(null);setCPosts([]);setCGroups([]);setCMembers([]);setCInvites([]);setPostText('');setGName('');setGDesc('');setCEdit(false);setView('comd');refreshC(c);refreshMembers(c);};
   const openGroup=g=>{setSelG(g);setPostText('');setView('grp');refreshG(g);};
   const cardS={backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:16,marginTop:12};
@@ -375,7 +375,10 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
-  const [cMembers,setCMembers]=useState([]),[cInvites,setCInvites]=useState([]),[myInvites,setMyInvites]=useState([]),[invEmail,setInvEmail]=useState(''),[joinCode,setJoinCode]=useState('');
+  const [showNewGroup,setShowNewGroup]=useState(false);
+  const [comTab,setComTab]=useState('search'),[searchMode,setSearchMode]=useState('name');
+  const avatarOf=n=>(String(n||'?').trim().charAt(0)||'؟');
+  const [cMembers,setCMembers]=useState([]),[cInvites,setCInvites]=useState([]),[myInvites,setMyInvites]=useState([]),[invEmail,setInvEmail]=useState(''),[joinCode,setJoinCode]=useState(''),[invDays,setInvDays]=useState(7),[invMax,setInvMax]=useState(1);
   const refreshMembers=c=>{CM.listMembers(c.id).then(setCMembers).catch(()=>setCMembers([]));CM.listInvites(c.id).then(setCInvites).catch(()=>setCInvites([]));};
   useEffect(()=>{if(view==='more'&&user)CM.listNotifications().then(setNotifs).catch(()=>{});},[view,user]);
   const markRead=n=>{if(n.read)return;CM.markNotificationRead(n.id).then(()=>setNotifs(prev=>prev.map(x=>x.id===n.id?{...x,read:true}:x))).catch(()=>{});};
@@ -675,43 +678,51 @@ function AppInner(){
             <Pressable onPress={()=>setNVis('public')} style={chipS(nVis==='public')}><Text style={{color:nVis==='public'?'#FFFFFF':c.text}}>عام</Text></Pressable>
             <Pressable onPress={()=>setNVis('private')} style={chipS(nVis==='private')}><Text style={{color:nVis==='private'?'#FFFFFF':c.text}}>خاص</Text></Pressable>
           </View>
-          <Text style={{color:c.sub,textAlign:'right',marginTop:6,fontSize:12}}>العام يظهر في البحث والقائمة، والخاص لا يظهر إلا لمن يعرف اسمه بالضبط</Text>
+          <Text style={{color:c.sub,textAlign:'right',marginTop:6,fontSize:12}}>العام يظهر في البحث والقائمة، والخاص لا يظهر إلا لمن عنده الرمز</Text>
           <Pressable onPress={()=>{if(!nName.trim()){note('أدخل اسم المجتمع');return;}act(()=>CM.createCommunity(nName.trim(),nDesc.trim(),nVis),member&&member.role==='owner'?'تم إنشاء المجتمع':'أُرسل الطلب، بانتظار موافقة المدير العام');setNName('');setNDesc('');setShowNewCom(false);setTimeout(loadCom,900);}} style={primaryB}><Text style={{color:'#FFFFFF',fontSize:16}}>إرسال</Text></Pressable>
         </View>}
         {user&&<>
-          <View style={{flexDirection:'row-reverse',alignItems:'center',marginTop:18}}>
-            <TextInput value={comQ} onChangeText={setComQ} placeholder="ابحث عن مجتمع بالاسم" placeholderTextColor={c.sub} style={{...inputS,flex:1,marginTop:0}}/>
-            <Pressable onPress={()=>{CM.searchCommunities(comQ.trim()).then(setComRes).catch(()=>setComRes([]));}} style={{marginRight:8,backgroundColor:'#1F4D36',borderRadius:14,paddingVertical:12,paddingHorizontal:14}}><Text style={{color:'#FFFFFF'}}>بحث</Text></Pressable>
+          <View style={{flexDirection:'row-reverse',marginTop:16,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:4}}>
+            {[['search','البحث'],['mine','مجتمعاتي'],['public','المجتمعات العامة']].map(([k,l])=><Pressable key={k} onPress={()=>setComTab(k)} style={{flex:1,paddingVertical:10,borderRadius:14,backgroundColor:comTab===k?'#1F4D36':'transparent',alignItems:'center'}}><Text style={{color:comTab===k?'#F3DC8A':c.text,fontSize:14,fontWeight:'700'}}>{l}</Text></Pressable>)}
           </View>
-          {comRes.length>0&&<>
-            <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:18}}>نتائج البحث</Text>
-            {comRes.map(x=><Pressable key={x.id} onPress={()=>openCom(x)} style={cardS}><Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right'}}>{x.name}</Text>{!!x.description&&<Text numberOfLines={2} style={{color:c.sub,textAlign:'right',marginTop:4}}>{x.description}</Text>}</Pressable>)}
-          </>}
-          <View style={cardS}>
-            <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>عندي رمز دعوة</Text>
-            <View style={{flexDirection:'row-reverse',marginTop:8}}>
-              <TextInput value={joinCode} onChangeText={setJoinCode} autoCapitalize="characters" placeholder="الرمز" placeholderTextColor={c.sub} style={{...inputS,flex:1,marginTop:0}}/>
+
+          {comTab==='search'&&<>
+            <View style={{flexDirection:'row-reverse',marginTop:14}}>
+              <Pressable onPress={()=>setSearchMode('name')} style={{flex:1,marginLeft:6,paddingVertical:12,borderRadius:16,borderWidth:1.5,borderColor:c.gold,backgroundColor:searchMode==='name'?'#1F4D36':'transparent',alignItems:'center'}}><Text style={{color:searchMode==='name'?'#F3DC8A':c.text}}>البحث بالاسم</Text></Pressable>
+              <Pressable onPress={()=>setSearchMode('code')} style={{flex:1,marginRight:6,paddingVertical:12,borderRadius:16,borderWidth:1.5,borderColor:c.gold,backgroundColor:searchMode==='code'?'#1F4D36':'transparent',alignItems:'center'}}><Text style={{color:searchMode==='code'?'#F3DC8A':c.text}}>البحث بالرمز</Text></Pressable>
+            </View>
+            {searchMode==='name'?<View style={{flexDirection:'row-reverse',marginTop:12}}>
+              <TextInput value={comQ} onChangeText={setComQ} placeholder="اسم المجتمع" placeholderTextColor={c.sub} style={{...inputS,flex:1,marginTop:0}}/>
+              <Pressable onPress={()=>{CM.searchCommunities(comQ.trim()).then(setComRes).catch(()=>setComRes([]));}} style={{marginRight:8,backgroundColor:'#1F4D36',borderRadius:14,paddingVertical:12,paddingHorizontal:14,justifyContent:'center'}}><Text style={{color:'#FFFFFF'}}>بحث</Text></Pressable>
+            </View>:<View style={{flexDirection:'row-reverse',marginTop:12}}>
+              <TextInput value={joinCode} onChangeText={setJoinCode} autoCapitalize="characters" placeholder="اكتب رمز الدعوة" placeholderTextColor={c.sub} style={{...inputS,flex:1,marginTop:0}}/>
               <Pressable onPress={()=>{if(!joinCode.trim())return;act(()=>CM.redeemInvite(joinCode.trim()),'انضممت للمجتمع');setJoinCode('');setTimeout(loadCom,900);}} style={{marginRight:8,backgroundColor:'#1F4D36',borderRadius:14,paddingHorizontal:14,justifyContent:'center'}}><Text style={{color:'#FFFFFF'}}>انضمام</Text></Pressable>
-            </View>
-          </View>
-          {myInvites.length>0&&<>
-            <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>دعوات لك</Text>
-            {myInvites.map(x=><View key={x.id} style={cardS}>
-              <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{x.communities?.name||'مجتمع'}</Text>
-              <Pressable onPress={()=>{act(()=>CM.redeemInvite(x.id),'انضممت للمجتمع');setTimeout(loadCom,900);}} style={{...primaryB,marginTop:8}}><Text style={{color:'#FFFFFF'}}>قبول الدعوة</Text></Pressable>
-            </View>)}
+            </View>}
+            {searchMode==='name'&&comRes.map(x=><Pressable key={x.id} onPress={()=>openCom(x)} style={{...cardS,flexDirection:'row-reverse',alignItems:'center'}}>
+              <View style={{width:52,height:52,borderRadius:26,backgroundColor:'#1F4D36',borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#F3DC8A',fontSize:20,fontWeight:'700'}}>{avatarOf(x.name)}</Text></View>
+              <View style={{flex:1,marginRight:12}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{x.name}</Text></View>
+              <View style={{backgroundColor:x.visibility==='private'?c.band:'#F3DC8A',borderRadius:10,paddingVertical:3,paddingHorizontal:10}}><Text style={{color:x.visibility==='private'?'#F3DC8A':'#1B1B18',fontSize:11,fontWeight:'700'}}>{x.visibility==='private'?'خاص':'عام'}</Text></View>
+            </Pressable>)}
           </>}
-          <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>مجتمعاتي</Text>
-          {myComs.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لست عضواً في أي مجتمع بعد</Text>}
-          {myComs.map(m=><Pressable key={m.id} onPress={()=>openCom(m)} style={cardS}>
-            <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
-              <Text style={{color:c.text,fontSize:17,fontWeight:'700'}}>{m.name}</Text>
-              <View style={{backgroundColor:m.role==='manager'?'#F3DC8A':c.band,borderRadius:10,paddingVertical:3,paddingHorizontal:10}}><Text style={{color:'#1B1B18',fontSize:12,fontWeight:'700'}}>{m.role==='manager'?'مدير':m.role==='admin'?'مشرف':'عضو'}</Text></View>
-            </View>
-          </Pressable>)}
-          <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>مجتمعات عامة</Text>
-          {discover.filter(x=>!myComs.some(m=>m.id===x.id)).length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا توجد مجتمعات عامة جديدة</Text>}
-          {discover.filter(x=>!myComs.some(m=>m.id===x.id)).map(x=><Pressable key={x.id} onPress={()=>openCom(x)} style={cardS}><Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right'}}>{x.name}</Text>{!!x.description&&<Text numberOfLines={2} style={{color:c.sub,textAlign:'right',marginTop:4}}>{x.description}</Text>}</Pressable>)}
+
+          {comTab==='mine'&&<>
+            {myComs.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:16}}>لست عضواً في أي مجتمع بعد</Text>}
+            {myComs.map(m=><Pressable key={m.id} onPress={()=>openCom(m)} style={{...cardS,flexDirection:'row-reverse',alignItems:'center'}}>
+              <View style={{width:52,height:52,borderRadius:26,backgroundColor:'#1F4D36',borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#F3DC8A',fontSize:20,fontWeight:'700'}}>{avatarOf(m.name)}</Text></View>
+              <View style={{flex:1,marginRight:12}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{m.name}</Text></View>
+              <View style={{backgroundColor:m.role==='manager'?'#F3DC8A':c.band,borderRadius:10,paddingVertical:3,paddingHorizontal:10}}><Text style={{color:m.role==='manager'?'#1B1B18':'#F3DC8A',fontSize:11,fontWeight:'700'}}>{m.role==='manager'?'مدير':m.role==='admin'?'مشرف':'عضو'}</Text></View>
+            </Pressable>)}
+          </>}
+
+          {comTab==='public'&&<>
+            {discover.filter(x=>!myComs.some(m=>m.id===x.id)).length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:16}}>لا توجد مجتمعات عامة جديدة</Text>}
+            {discover.filter(x=>!myComs.some(m=>m.id===x.id)).map(x=><Pressable key={x.id} onPress={()=>openCom(x)} style={{...cardS,flexDirection:'row-reverse',alignItems:'center'}}>
+              <View style={{width:52,height:52,borderRadius:26,backgroundColor:'#1F4D36',borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#F3DC8A',fontSize:20,fontWeight:'700'}}>{avatarOf(x.name)}</Text></View>
+              <View style={{flex:1,marginRight:12}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{x.name}</Text>{!!x.description&&<Text numberOfLines={1} style={{color:c.sub,textAlign:'right',marginTop:2,fontSize:12}}>{x.description}</Text>}</View>
+              <View style={{backgroundColor:'#F3DC8A',borderRadius:10,paddingVertical:3,paddingHorizontal:10}}><Text style={{color:'#1B1B18',fontSize:11,fontWeight:'700'}}>عام</Text></View>
+            </Pressable>)}
+          </>}
+
           {member&&member.role==='owner'&&pendingComs.length>0&&<>
             <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>طلبات إنشاء المجتمعات</Text>
             {pendingComs.map(x=><View key={x.id} style={cardS}>
@@ -738,13 +749,18 @@ function AppInner(){
         <Pressable onPress={()=>setView('home')} style={{marginTop:24,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع إلى الرئيسية</Text></Pressable>
       </ScrollView>}
       {view==='comd'&&selC&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
-        <View style={{backgroundColor:'#1F4D36',borderRadius:24,borderWidth:1.5,borderColor:c.gold,padding:20}}>
-          <Text style={{color:'#F3DC8A',fontSize:24,fontWeight:'700',textAlign:'right'}}>{selC.name}</Text>
-          {!!selC.description&&<Text style={{color:'#E9E4D0',textAlign:'right',marginTop:8,lineHeight:22}}>{selC.description}</Text>}
-          <View style={{flexDirection:'row-reverse',marginTop:12}}>
+        <View style={{backgroundColor:'#1F4D36',borderRadius:24,borderWidth:1.5,borderColor:c.gold,padding:20,alignItems:'center'}}>
+          <View style={{width:84,height:84,borderRadius:42,backgroundColor:'#0E2E20',borderWidth:2,borderColor:'#F3DC8A',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#F3DC8A',fontSize:34,fontWeight:'700'}}>{avatarOf(selC.name)}</Text></View>
+          <Text style={{color:'#F3DC8A',fontSize:22,fontWeight:'700',marginTop:12}}>{selC.name}</Text>
+          <View style={{flexDirection:'row',marginTop:10}}>
             <View style={{backgroundColor:'#F3DC8A',borderRadius:10,paddingVertical:4,paddingHorizontal:10}}><Text style={{color:'#1B1B18',fontSize:12,fontWeight:'700'}}>{cRole==='manager'?'مدير المجتمع':cRole==='admin'?'مشرف':cRole==='member'?'عضو':'غير منضم'}</Text></View>
             <View style={{backgroundColor:'rgba(255,255,255,0.15)',borderRadius:10,paddingVertical:4,paddingHorizontal:10,marginRight:8}}><Text style={{color:'#E9E4D0',fontSize:12}}>{selC.visibility==='private'?'خاص':'عام'}</Text></View>
           </View>
+        </View>
+        <View style={{...cardS,marginTop:14}}>
+          <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>تفاصيل المجتمع</Text>
+          {!!selC.description&&<Text style={{color:c.sub,textAlign:'right',marginTop:6,lineHeight:22}}>{selC.description}</Text>}
+          <Text style={{color:c.sub,textAlign:'right',marginTop:8,fontSize:12}}>{'عدد الأعضاء: '+cMembers.length}</Text>
         </View>
         {!cRole&&<View style={cardS}>
           {cJoin==='pending'?<Text style={{color:c.text,textAlign:'right'}}>طلبك قيد المراجعة من مدير المجتمع</Text>:<>
@@ -783,8 +799,12 @@ function AppInner(){
           {(cRole==='manager'||cRole==='admin'||member?.role==='owner')&&<>
             <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>الدعوات</Text>
             <View style={cardS}>
-              <TextInput value={invEmail} onChangeText={setInvEmail} autoCapitalize="none" placeholder="إيميل للدعوة (اختياري)" placeholderTextColor={c.sub} style={inputS}/>
-              <Pressable onPress={()=>{act(()=>CM.createInvite(selC.id,invEmail.trim(),1),'تم إنشاء الدعوة');setInvEmail('');setTimeout(()=>refreshMembers(selC),700);}} style={primaryB}><Text style={{color:'#FFFFFF'}}>إنشاء دعوة (رمز أو إيميل)</Text></Pressable>
+              <Text style={{color:c.text,textAlign:'right',fontWeight:'700'}}>مدة الرمز</Text>
+              <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:6}}>{[1,3,7,30].map(d=><Pressable key={d} onPress={()=>setInvDays(d)} style={chipS(invDays===d)}><Text style={{color:invDays===d?'#FFFFFF':c.text}}>{d+' يوم'}</Text></Pressable>)}</View>
+              <Text style={{color:c.text,textAlign:'right',fontWeight:'700',marginTop:12}}>عدد من يدخل بالرمز</Text>
+              <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:6}}>{[1,5,10,50].map(n=><Pressable key={n} onPress={()=>setInvMax(n)} style={chipS(invMax===n)}><Text style={{color:invMax===n?'#FFFFFF':c.text}}>{n+' شخص'}</Text></Pressable>)}</View>
+              <Pressable onPress={()=>{act(()=>CM.createInviteCode(selC.id,invDays,invMax),'تم إنشاء الرمز');setTimeout(()=>refreshMembers(selC),700);}} style={primaryB}><Text style={{color:'#FFFFFF'}}>إنشاء رمز دعوة</Text></Pressable>
+              <Text style={{color:c.sub,textAlign:'right',marginTop:8,fontSize:12}}>لا يمكن إنشاء أكثر من رمز فعّال لنفس المجتمع في نفس الوقت</Text>
             </View>
             {cInvites.map(inv=><View key={inv.id} style={cardS}>
               <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{inv.email?('إيميل: '+inv.email):('الرمز: '+inv.code)}</Text>
@@ -805,13 +825,19 @@ function AppInner(){
         </>}
         {cRole&&<>
           <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>المجموعات</Text>
-          {cGroups.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا توجد مجموعات بعد</Text>}
-          {cGroups.map(g=><Pressable key={g.id} onPress={()=>openGroup(g)} style={cardS}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{g.name}</Text>{!!g.description&&<Text style={{color:c.sub,textAlign:'right',marginTop:4}}>{g.description}</Text>}</Pressable>)}
-          {cRole==='manager'&&<View style={cardS}>
+          <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:10}}>
+            {cGroups.map(g=><Pressable key={g.id} onPress={()=>openGroup(g)} style={{width:'47%',aspectRatio:1,margin:'1.5%',backgroundColor:c.head,borderRadius:20,borderWidth:1.5,borderColor:c.gold,padding:12,justifyContent:'space-between'}}>
+              <View style={{width:40,height:40,borderRadius:20,backgroundColor:'#1F4D36',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#F3DC8A',fontWeight:'700'}}>{avatarOf(g.name)}</Text></View>
+              <Text numberOfLines={2} style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{g.name}</Text>
+            </Pressable>)}
+            {cRole==='manager'&&<Pressable onPress={()=>setShowNewGroup(!showNewGroup)} style={{width:'47%',aspectRatio:1,margin:'1.5%',borderRadius:20,borderWidth:1.5,borderColor:c.gold,borderStyle:'dashed',alignItems:'center',justifyContent:'center'}}><Text style={{color:c.green,fontSize:40}}>+</Text></Pressable>}
+          </View>
+          {cGroups.length===0&&cRole!=='manager'&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا توجد مجموعات بعد</Text>}
+          {cRole==='manager'&&showNewGroup&&<View style={cardS}>
             <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>نشر مجموعة جديدة</Text>
             <TextInput value={gName} onChangeText={setGName} placeholder="اسم المجموعة" placeholderTextColor={c.sub} style={inputS}/>
             <TextInput value={gDesc} onChangeText={setGDesc} placeholder="وصف المجموعة" placeholderTextColor={c.sub} style={inputS}/>
-            <Pressable onPress={()=>{if(!gName.trim()){note('أدخل اسم المجموعة');return;}act(()=>CM.createGroup(selC.id,gName.trim(),gDesc.trim()),'تم نشر المجموعة');setGName('');setGDesc('');setTimeout(()=>refreshC(selC),700);}} style={primaryB}><Text style={{color:'#FFFFFF'}}>نشر المجموعة</Text></Pressable>
+            <Pressable onPress={()=>{if(!gName.trim()){note('أدخل اسم المجموعة');return;}act(()=>CM.createGroup(selC.id,gName.trim(),gDesc.trim()),'تم نشر المجموعة');setGName('');setGDesc('');setShowNewGroup(false);setTimeout(()=>refreshC(selC),700);}} style={primaryB}><Text style={{color:'#FFFFFF'}}>نشر المجموعة</Text></Pressable>
           </View>}
           <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>منشورات المجتمع</Text>
           <View style={cardS}>
@@ -827,13 +853,32 @@ function AppInner(){
           <Text style={{color:'#F3DC8A',fontSize:22,fontWeight:'700',textAlign:'right'}}>{selG.name}</Text>
           {!!selG.description&&<Text style={{color:'#E9E4D0',textAlign:'right',marginTop:8,lineHeight:22}}>{selG.description}</Text>}
         </View>
-        {!gMember&&<Pressable onPress={()=>{act(()=>CM.joinGroup(selG.id),'تم الانضمام للمجموعة');setTimeout(()=>refreshG(selG),600);}} style={{...primaryB,marginTop:16}}><Text style={{color:'#FFFFFF',fontSize:16}}>انضمام للمجموعة</Text></Pressable>}
-        {gMember&&<>
-          <View style={cardS}>
-            <TextInput value={postText} onChangeText={setPostText} placeholder="اكتب منشورك في المجموعة" placeholderTextColor={c.sub} multiline style={{...inputS,minHeight:60}}/>
-            <Pressable onPress={()=>{if(!postText.trim())return;act(()=>CM.createPost(selC.id,selG.id,postText.trim(),authorName),'تم النشر');setPostText('');setTimeout(()=>refreshG(selG),600);}} style={primaryB}><Text style={{color:'#FFFFFF'}}>نشر</Text></Pressable>
-          </View>
-          {gPosts.map(p=>renderPost(p,()=>refreshG(selG)))}
+        {!gMember&&(gStatus==='pending'?<View style={cardS}><Text style={{color:c.text,textAlign:'right'}}>طلبك قيد المراجعة من مشرف المجموعة</Text></View>:<>
+          {gStatus==='rejected'&&<Text style={{color:'#B3261E',textAlign:'right',marginTop:12}}>تم رفض طلبك السابق</Text>}
+          <Pressable onPress={()=>{act(()=>CM.requestGroupJoin(selG.id),'أُرسل طلب الانضمام للمجموعة');setTimeout(()=>refreshG(selG),700);}} style={{...primaryB,marginTop:16}}><Text style={{color:'#FFFFFF',fontSize:16}}>طلب انضمام للمجموعة</Text></Pressable>
+        </>)}
+        {(cRole==='manager'||cRole==='admin'||member?.role==='owner'||gMember)&&<>
+          <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>المحادثة</Text>
+          {gMsgs.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا توجد رسائل بعد</Text>}
+          {gMsgs.map(m=>{const mine=m.author_id===user?.id;return <View key={m.id} style={{marginTop:10,alignSelf:mine?'flex-start':'flex-end',maxWidth:'82%',backgroundColor:mine?'#1F4D36':c.head,borderRadius:16,borderWidth:mine?0:1,borderColor:c.gold,padding:12}}>
+            <Text style={{color:mine?'#F3DC8A':c.sub,fontSize:11,textAlign:'right'}}>{m.author_name||'عضو'}</Text>
+            <Text style={{color:mine?'#FFFFFF':c.text,textAlign:'right',marginTop:4,lineHeight:21}}>{m.body}</Text>
+            {(mine||cRole==='manager'||cRole==='admin'||member?.role==='owner')&&<Pressable onPress={()=>{act(()=>CM.deleteGroupMessage(m.id),'تم حذف الرسالة');setTimeout(()=>refreshG(selG),600);}} style={{marginTop:6,alignSelf:'flex-end'}}><Text style={{color:mine?'#F3DC8A':'#B3261E',fontSize:11}}>حذف</Text></Pressable>}
+          </View>;})}
+          {gMember&&<View style={{flexDirection:'row-reverse',marginTop:14}}>
+            <TextInput value={gText} onChangeText={setGText} placeholder="اكتب رسالة" placeholderTextColor={c.sub} style={{...inputS,flex:1,marginTop:0}}/>
+            <Pressable onPress={()=>{const t=gText.trim();if(!t)return;act(()=>CM.sendGroupMessage(selG.id,t,authorName),'تم الإرسال');setGText('');setTimeout(()=>refreshG(selG),500);}} style={{marginRight:8,backgroundColor:'#1F4D36',borderRadius:14,paddingHorizontal:14,justifyContent:'center'}}><Text style={{color:'#FFFFFF'}}>إرسال</Text></Pressable>
+          </View>}
+        </>}
+        {(cRole==='manager'||cRole==='admin'||member?.role==='owner'||gMember)&&gReqs.length>0&&<>
+          <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>طلبات الانضمام للمجموعة</Text>
+          {gReqs.map(r=><View key={r.user_id} style={cardS}>
+            <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{r.display_name||'مستخدم'}</Text>
+            <View style={{flexDirection:'row-reverse',marginTop:8}}>
+              <Pressable onPress={()=>{act(()=>CM.reviewGroupJoin(selG.id,r.user_id,true),'تمت الموافقة');setTimeout(()=>refreshG(selG),700);}} style={{...primaryB,flex:1,marginLeft:6}}><Text style={{color:'#FFFFFF'}}>قبول</Text></Pressable>
+              <Pressable onPress={()=>{act(()=>CM.reviewGroupJoin(selG.id,r.user_id,false),'تم الرفض');setTimeout(()=>refreshG(selG),700);}} style={{...dangerB,flex:1,marginRight:6}}><Text style={{color:'#B3261E'}}>رفض</Text></Pressable>
+            </View>
+          </View>)}
         </>}
         <Pressable onPress={()=>openCom(selC)} style={{marginTop:24,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع إلى المجتمع</Text></Pressable>
       </ScrollView>}

@@ -241,6 +241,15 @@ const lastAyahOnPage=p=>{let last=null;(PAGES[p-1]||[]).forEach(l=>{if(l.k!=='a'
 const khatmaDoneSet=(k,readLog)=>{const set=new Set();Object.entries(readLog).forEach(([day,arr])=>{if(day<k.start)return;arr.forEach(r=>{if(day===k.start&&k.createdAt&&(!r.t||r.t<k.createdAt))return;for(let i=r.from;i<=r.to;i++)set.add(i);});});return set;};
 const slotOn=(sch,wd,key)=>((sch||{})[wd]||{})[key]!==false;
 const lastReadPageOf=(k,readLog)=>{let best=null;Object.entries(readLog).forEach(([day,arr])=>{if(day<k.start)return;arr.forEach(r=>{if(day===k.start&&k.createdAt&&(!r.t||r.t<k.createdAt))return;const t=r.t||0;if(!best||t>best.t)best={t,page:r.to};});});return best?best.page:null;};
+const lastReadAny=readLog=>{let best=null;Object.entries(readLog).forEach(([day,arr])=>arr.forEach(r=>{const t=r.t||0;if(!best||t>best.t)best={t,page:r.to};}));return best?best.page:null;};
+const totalPagesRead=readLog=>{const set=new Set();Object.values(readLog).forEach(arr=>arr.forEach(r=>{for(let i=r.from;i<=r.to;i++)set.add(i);}));return set.size;};
+const addDaysStr=(day,n)=>{const d=new Date(day+'T00:00:00');d.setDate(d.getDate()+n);return dstr(d);};
+const memoPool=(memo,today)=>{const pages=memo.pages||{};const list=Object.entries(pages).map(([p,v])=>({p:+p,...v}));
+  const nearPool=list.filter(x=>x.status!=='mastered'&&x.nextDue<=today).sort((a,b)=>(b.weight-a.weight)||(a.nextDue<b.nextDue?-1:a.nextDue>b.nextDue?1:a.p-b.p)).map(x=>x.p);
+  const farPool=list.filter(x=>x.status==='mastered'&&x.nextDue<=today).sort((a,b)=>(a.nextDue<b.nextDue?-1:a.nextDue>b.nextDue?1:a.p-b.p)).map(x=>x.p);
+  const plan=memo.plan||{};
+  const newPages=(plan.queue||[]).filter(p=>!pages[p]).slice(0,plan.dailyNew||2);
+  return {new:newPages,near:nearPool.slice(0,plan.reviewRecent??2),far:farPool.slice(0,plan.reviewFar??1)};};
 const khatmaStats=(k,readLog,today)=>{
   const done=Math.min(604,khatmaDoneSet(k,readLog).size);const remaining=604-done;
   const elapsed=Math.max(0,daysBetween(k.start,today));const sch=k.schedule||{};
@@ -375,6 +384,28 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
+  const [memo,setMemo]=useState({plan:null,pages:{},done:{},assigned:{}});
+  const saveMemo=n=>{setMemo(n);AsyncStorage.setItem('memo',JSON.stringify(n)).catch(()=>{});};
+  const [mFrom,setMFrom]=useState(1),[mTo,setMTo]=useState(604),[mGoal,setMGoal]=useState('quran'),[mNew,setMNew]=useState(2),[mNear,setMNear]=useState(2),[mFar,setMFar]=useState(1),[mSurah,setMSurah]=useState(null);
+  useEffect(()=>{AsyncStorage.getItem('memo').then(v=>{if(v)setMemo({plan:null,pages:{},done:{},assigned:{},...JSON.parse(v)});}).catch(()=>{});},[]);
+  const todayS=dstr(new Date());
+  // تثبيت قائمة مهام اليوم أول مرة يُفتح فيها اليوم، عشان ما تتغير خلال اليوم
+  useEffect(()=>{if(!memo.plan)return;if(memo.assigned&&memo.assigned[todayS])return;const a=memoPool(memo,todayS);const keep=Object.fromEntries(Object.entries({...(memo.assigned||{}),[todayS]:a}).slice(-30));saveMemo({...memo,assigned:keep});},[memo.plan,view]);
+  const tasksToday=memo.assigned&&memo.assigned[todayS]?memo.assigned[todayS]:{new:[],near:[],far:[]};
+  const doneToday=(memo.done&&memo.done[todayS])||{new:{},near:{},far:{}};
+  const kindDone=k=>k==='new'?tasksToday.new.every(p=>doneToday.new&&doneToday.new[p]):tasksToday[k].every(p=>doneToday[k]&&doneToday[k][p]);
+  const finishedTasks=['new','near','far'].filter(kindDone).length;
+  const startPlan=()=>{const a=Math.max(1,Math.min(604,+mFrom||1)),b=Math.max(1,Math.min(604,+mTo||604));const lo=Math.min(a,b),hi=Math.max(a,b);const queue=[];for(let p=lo;p<=hi;p++)queue.push(p);
+    const pages={};if(mGoal==='maintain')queue.forEach(p=>{pages[p]={status:'mastered',nextDue:addDaysStr(todayS,7),weight:0,learned:todayS};});
+    saveMemo({plan:{goal:mGoal,from:lo,to:hi,queue:mGoal==='maintain'?[]:queue,dailyNew:mNew,reviewRecent:mNear,reviewFar:mFar,startDay:todayS},pages,done:{},assigned:{}});note('بدأت خطة الحفظ');};
+  const markNewDone=p=>{const pages={...memo.pages,[p]:{status:'review',nextDue:addDaysStr(todayS,1),weight:1,learned:todayS}};const done={...memo.done,[todayS]:{...doneToday,new:{...(doneToday.new||{}),[p]:true}}};saveMemo({...memo,pages,done});};
+  const rateReview=(p,kind,rating)=>{const cur=memo.pages[p]||{weight:0};let next;
+    if(rating==='mastered')next={...cur,status:'mastered',nextDue:addDaysStr(todayS,14),weight:Math.max(0,(cur.weight||0)-1)};
+    else if(rating==='review')next={...cur,status:'review',nextDue:addDaysStr(todayS,3),weight:(cur.weight||0)+1};
+    else next={...cur,status:'review',nextDue:addDaysStr(todayS,1),weight:(cur.weight||0)+2};
+    const done={...memo.done,[todayS]:{...doneToday,[kind]:{...(doneToday[kind]||{}),[p]:rating}}};saveMemo({...memo,pages:{...memo.pages,[p]:next},done});};
+  const memorizedCount=Object.keys(memo.pages||{}).length;
+
   const [showNewGroup,setShowNewGroup]=useState(false);
   const [comTab,setComTab]=useState('search'),[searchMode,setSearchMode]=useState('name');
   const avatarOf=n=>(String(n||'?').trim().charAt(0)||'؟');
@@ -538,51 +569,82 @@ function AppInner(){
         renderItem={({item})=><Pressable onPress={()=>go(item.page,item.a?{s:item.s,a:item.a}:null)} onLongPress={()=>{saveMarks(marks.filter(m=>m!==item));note('حُذفت العلامة');}} style={{padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
           <Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{item.t}{item.a?' · آية '+item.a:''} · صفحة {item.page}</Text></Pressable>}/>}
       {view==='streak'&&<Streak/>}
-      {view==='home'&&<ScrollView contentContainerStyle={{padding:16,paddingBottom:28}}>
-        <Pressable onPress={()=>user?setView('account'):signInWithGoogle().then(x=>{if(x)note('تم تسجيل الدخول');}).catch(e=>note('تعذر تسجيل الدخول: '+(e.message||e)))} style={{flexDirection:'row-reverse',alignItems:'center',backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:14}}>
-          {user&&user.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:58,height:58,borderRadius:29}}/>:<View style={{width:58,height:58,borderRadius:29,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="person" size={28} color="#F3DC8A"/></View>}
-          <View style={{flex:1,marginRight:12}}>
-            <Text style={{color:c.sub,fontSize:13,textAlign:'right'}}>{user?'السلام عليكم':'أهلاً بك'}</Text>
-            <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>{user?(user.user_metadata?.full_name||user.email||''):'سجّل دخولك بحساب Google'}</Text>
+      {view==='home'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
+        {/* رأس الصفحة */}
+        <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:4}}>
+          <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+            <Image source={require('./icon.png')} style={{width:46,height:46,borderRadius:12}}/>
+            <View style={{marginRight:10}}>
+              <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>قُرّاء</Text>
+              <Pressable onPress={()=>setView(user?'account':'home')}><Text style={{color:c.sub,fontSize:13,textAlign:'right'}}>{user?('أهلاً بك، '+(user.user_metadata?.full_name||'').split(' ')[0]):'أهلاً بك في قُرّاء'}</Text></Pressable>
+            </View>
           </View>
-          <Ionicons name={user?'chevron-back':'logo-google'} size={20} color={c.green}/>
-        </Pressable>
+          {user&&<Pressable onPress={()=>setView('notifs')} style={{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}>
+            <Ionicons name="notifications-outline" size={20} color={c.green}/>
+            {notifs.some(n=>!n.read)&&<View style={{position:'absolute',top:9,right:10,width:8,height:8,borderRadius:4,backgroundColor:'#B3261E'}}/>}
+          </Pressable>}
+        </View>
 
-        <Pressable onPress={()=>setView('streak')} style={{marginTop:14,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:18,alignItems:'center'}}>
-          <Ionicons name="flame" size={56} color={flame}/>
-          <Text style={{color:c.text,fontSize:34,fontWeight:'700',marginTop:4}}>{S.cur}</Text>
-          <Text style={{color:c.sub,fontSize:15}}>{S.cur===1?'يوم متتالٍ':'أيام متتالية'}</Text>
-          <Text style={{color:c.sub,fontSize:12,marginTop:6}}>{today?'قرأت اليوم ✓':'لم تسجّل قراءة اليوم بعد'}</Text>
-          <Text style={{color:c.sub,fontSize:13,marginTop:8}}>{'نسبة القرآن المسجّلة صوتياً: '+recPct+'%'}</Text>
-          {todayLog.length>0&&<Text style={{color:c.text,fontSize:13,marginTop:6,textAlign:'center'}}>{'اليوم قرأت: '+todayLog.map(x=>x.from===x.to?'ص '+x.from:'ص '+x.from+' - '+x.to).join('، ')}</Text>}
-        </Pressable>
-        <Pressable onPress={()=>setView('log')} style={{marginTop:10,backgroundColor:c.green,borderRadius:14,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>سجّل قراءة اليوم</Text></Pressable>
-        <Pressable onPress={()=>setView('m')} style={{marginTop:14,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:14,flexDirection:'row-reverse',alignItems:'center'}}>
-          <Ionicons name="bookmark-outline" size={24} color={c.green}/>
-          <View style={{flex:1,marginRight:12}}><Text style={{color:c.sub,fontSize:13,textAlign:'right'}}>آخر موضع قرأته</Text><Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{'صفحة '+page}</Text></View>
-          <Ionicons name="chevron-back" size={18} color={c.sub}/>
-        </Pressable>
-        <Pressable onPress={()=>setView('log')} style={{marginTop:14,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:18}}>
-          <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>هدف اليوم</Text>
-          <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>{'قرأت اليوم: '+todayPages+' من '+goal+' صفحات'}</Text>
-          <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:12,overflow:'hidden'}}><View style={{width:goalPct+'%',height:10,backgroundColor:c.green}}/></View>
-          <Text style={{color:c.sub,textAlign:'right',marginTop:10}}>{todayPages>=goal?'أكملت هدف اليوم':'المتبقي: '+(goal-todayPages)+' صفحة'}</Text>
-        </Pressable>
+        {/* رحلتك مع القرآن */}
+        <View style={{marginTop:18,backgroundColor:'#1F4D36',borderRadius:24,borderWidth:1,borderColor:c.gold,padding:20}}>
+          <Text style={{color:'#F3DC8A',fontSize:18,fontWeight:'700',textAlign:'right'}}>رحلتك مع القرآن</Text>
+          <Text style={{color:'#E9E4D0',fontSize:14,textAlign:'right',marginTop:10}}>{'آخر صفحة وصلت إليها'}</Text>
+          <Text style={{color:'#FFFFFF',fontSize:26,fontWeight:'700',textAlign:'right',marginTop:2}}>{'صفحة '+(lastReadAny(readLog)||page)}</Text>
+          <Text style={{color:'#E9E4D0',fontSize:14,textAlign:'right',marginTop:4}}>{pageRangeText(lastReadAny(readLog)||page)}</Text>
+          <Pressable onPress={()=>go(lastReadAny(readLog)||page)} style={{marginTop:16,backgroundColor:'#F3DC8A',borderRadius:16,paddingVertical:13,alignItems:'center'}}><Text style={{color:'#1B1B18',fontSize:16,fontWeight:'700'}}>متابعة القراءة</Text></Pressable>
+        </View>
 
-        <View style={{marginTop:14,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:18}}>
-          <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>ختماتي</Text>
-          {[...khatmas].sort((x,y)=>(y.createdAt||0)-(x.createdAt||0)).slice(0,2).map(k=>{const ks=k.status==='active'?khatmaStats(k,readLog,dstr(new Date())):null;const stLabel=k.status==='active'?'جارية':k.status==='done'?'مكتملة':'ملغاة';return <View key={k.id} style={{marginTop:12,backgroundColor:c.bg,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:12}}>
-            <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16,fontWeight:'700'}}>{k.name||'ختمة'}</Text><Text style={{color:c.sub,fontSize:12}}>{stLabel}</Text></View>
-            <Text style={{color:c.green,fontSize:18,fontWeight:'700',marginTop:4}}>{(ks?ks.pct:(k.status==='done'?100:0))+'%'}</Text>
-            <View style={{height:8,borderRadius:4,backgroundColor:c.band,marginTop:6,overflow:'hidden'}}><View style={{width:(ks?ks.pct:(k.status==='done'?100:0))+'%',height:8,backgroundColor:c.green}}/></View>
-          </View>;})}
-          {khatmas.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8,lineHeight:22}}>لم تبدأ بأي ختمة بعد</Text>}
-          {kh&&lastReadPageOf(kh,readLog)&&<View style={{marginTop:12,backgroundColor:c.sel||c.head,borderRadius:14,padding:12}}>
-            <Text style={{color:c.sub,fontSize:12,textAlign:'right'}}>آخر صفحة قرأتها بالختمة</Text>
-            <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right',marginTop:4}}>{'صفحة '+lastReadPageOf(kh,readLog)+' • '+pageRangeText(lastReadPageOf(kh,readLog))}</Text>
-          </View>}
-          <Pressable onPress={()=>{setKDetail(false);setKCreating(false);setView('khatma');}} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>عرض ختماتي</Text></Pressable>
-          {!kh&&<Pressable onPress={()=>{resetKForm();setKCreating(true);setView('khatma');}} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>نعم، ابدأ ختمة</Text></Pressable>}
+        {/* وردك اليومي */}
+        <View style={{marginTop:14,backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:18}}>
+          <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+            <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>وردك اليومي</Text>
+            <Pressable onPress={()=>setView('log')}><Text style={{color:c.green,fontSize:13,fontWeight:'700'}}>تعديل</Text></Pressable>
+          </View>
+          <Text style={{color:c.sub,textAlign:'right',marginTop:8}}>{'أنجزت '+todayPages+' من '+goal+' صفحات'}</Text>
+          <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:10,overflow:'hidden'}}><View style={{width:goalPct+'%',height:10,backgroundColor:c.green}}/></View>
+          <Pressable onPress={()=>go(lastReadAny(readLog)||page)} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>{todayPages>0?'أكمل الورد':'ابدأ الورد'}</Text></Pressable>
+          <Pressable onPress={()=>setView('log')} style={{marginTop:10,alignItems:'center',paddingVertical:6}}><Text style={{color:c.sub,fontSize:13}}>تسجيل قراءة يدوياً</Text></Pressable>
+        </View>
+
+        {/* ختمتي */}
+        <View style={{marginTop:14,backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:18}}>
+          <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>ختمتي</Text>
+          {!kh?<>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:8,lineHeight:22}}>لم تبدأ ختمة بعد</Text>
+            <Pressable onPress={()=>{resetKForm();setKCreating(true);setView('khatma');}} style={{marginTop:12,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>ابدأ ختمتك</Text></Pressable>
+          </>:<>
+            <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right',marginTop:8}}>{(kh.name||'ختمة')+' • '+kst.pct+'%'}</Text>
+            <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:10,overflow:'hidden'}}><View style={{width:kst.pct+'%',height:10,backgroundColor:c.green}}/></View>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:10,fontSize:13}}>{'الوقت المتوقع للإتمام: '+(kst.daily>0?Math.ceil(kst.remaining/Math.max(1,kst.daily))+' يوم':'—')}</Text>
+            <Pressable onPress={()=>{setSelKh(kh.id);setKDetail(true);setKCreating(false);setView('khatma');}} style={{marginTop:12,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>متابعة الختمة</Text></Pressable>
+          </>}
+          {khatmas.length>0&&<Text style={{color:c.sub,textAlign:'right',marginTop:12,fontSize:12}}>{'آخر ختمتين: '+[...khatmas].sort((x,y)=>(y.createdAt||0)-(x.createdAt||0)).slice(0,2).map(k=>k.name||'ختمة').join('، ')}</Text>}
+        </View>
+
+        {/* الحفظ والمراجعة */}
+        <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right',marginTop:22}}>الحفظ والمراجعة</Text>
+        <View style={{flexDirection:'row-reverse',marginTop:10}}>
+          <View style={{flex:1,marginLeft:6,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:14}}>
+            <Text style={{color:c.text,fontSize:15,fontWeight:'700',textAlign:'right'}}>الحفظ</Text>
+            <Text style={{color:c.sub,fontSize:12,textAlign:'right',marginTop:6}}>لم تُحدد خطة حفظ بعد</Text>
+            <Pressable onPress={()=>setView('memo')} style={{marginTop:12,backgroundColor:'#1F4D36',borderRadius:14,paddingVertical:10,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:14}}>ابدأ الحفظ</Text></Pressable>
+          </View>
+          <View style={{flex:1,marginRight:6,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:14}}>
+            <Text style={{color:c.text,fontSize:15,fontWeight:'700',textAlign:'right'}}>المراجعة</Text>
+            <Text style={{color:c.sub,fontSize:12,textAlign:'right',marginTop:6}}>لم تُحدد خطة مراجعة بعد</Text>
+            <Pressable onPress={()=>setView('memo')} style={{marginTop:12,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:10,alignItems:'center'}}><Text style={{color:c.text,fontSize:14}}>ابدأ المراجعة</Text></Pressable>
+          </View>
+        </View>
+
+        {/* إنجازاتك */}
+        <View style={{marginTop:22,backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:18}}>
+          <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>إنجازاتك</Text>
+          <View style={{flexDirection:'row-reverse',justifyContent:'space-around',marginTop:14}}>
+            <View style={{alignItems:'center'}}><Text style={{color:c.green,fontSize:22,fontWeight:'700'}}>{S.cur}</Text><Text style={{color:c.sub,fontSize:12}}>أيام متتالية</Text></View>
+            <View style={{alignItems:'center'}}><Text style={{color:c.green,fontSize:22,fontWeight:'700'}}>{totalPagesRead(readLog)}</Text><Text style={{color:c.sub,fontSize:12}}>صفحة مقروءة</Text></View>
+            <View style={{alignItems:'center'}}><Text style={{color:c.green,fontSize:22,fontWeight:'700'}}>{khatmas.filter(k=>k.status==='done').length}</Text><Text style={{color:c.sub,fontSize:12}}>ختمة مكتملة</Text></View>
+          </View>
+          {(()=>{const b=[];if(S.cur>=7)b.push('أسبوع متواصل');if(totalPagesRead(readLog)>=100)b.push('100 صفحة');if(khatmas.some(k=>k.status==='done'))b.push('ختمة مكتملة');return b.length>0?<View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:14}}>{b.map(x=><View key={x} style={{backgroundColor:'#F3DC8A',borderRadius:12,paddingVertical:5,paddingHorizontal:10,marginLeft:6,marginTop:6}}><Text style={{color:'#1B1B18',fontSize:12,fontWeight:'700'}}>{x}</Text></View>)}</View>:null;})()}
         </View>
       </ScrollView>}
       {view==='account'&&<ScrollView contentContainerStyle={{padding:20,alignItems:'center',paddingBottom:28}}>
@@ -883,8 +945,17 @@ function AppInner(){
         <Pressable onPress={()=>openCom(selC)} style={{marginTop:24,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع إلى المجتمع</Text></Pressable>
       </ScrollView>}
       {view==='more'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:28}}>
-        <Text style={{color:c.text,fontSize:24,fontWeight:'700',textAlign:'right',marginTop:6}}>المزيد</Text>
-        <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>الإشعارات</Text>
+        <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:6}}>
+          <Text style={{color:c.text,fontSize:24,fontWeight:'700',textAlign:'right'}}>الإعدادات</Text>
+          <Ionicons name="settings-outline" size={26} color={c.green}/>
+        </View>
+        <Pressable onPress={()=>setView('account')} style={{marginTop:20,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>حسابي</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
+        <Pressable onPress={()=>setView('notifs')} style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الإشعارات</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
+        {user&&<Pressable onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:16,paddingVertical:13,alignItems:'center'}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></Pressable>}
+        <Pressable onPress={()=>setView('home')} style={{marginTop:14,padding:10,alignItems:'center'}}><Text style={{color:c.green}}>رجوع إلى الرئيسية</Text></Pressable>
+      </ScrollView>}
+      {view==='notifs'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:28}}>
+        <Text style={{color:c.text,fontSize:24,fontWeight:'700',textAlign:'right',marginTop:6}}>الإشعارات</Text>
         {!user&&<Text style={{color:c.sub,textAlign:'right',marginTop:10}}>سجّل دخولك لعرض الإشعارات</Text>}
         {user&&notifs.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:10}}>لا توجد إشعارات</Text>}
         {user&&notifs.map(n=><Pressable key={n.id} onPress={()=>markRead(n)} style={{marginTop:10,backgroundColor:n.read?c.head:(c.sel||c.head),borderRadius:18,borderWidth:1,borderColor:c.gold,padding:14}}>
@@ -892,8 +963,71 @@ function AppInner(){
           {!!n.body&&<Text style={{color:c.sub,textAlign:'right',marginTop:6,lineHeight:21}}>{n.body}</Text>}
           <Text style={{color:c.sub,textAlign:'right',marginTop:6,fontSize:11}}>{String(n.created_at||'').slice(0,16).replace('T',' ')}</Text>
         </Pressable>)}
-        <Pressable onPress={()=>setView('account')} style={{marginTop:26,borderWidth:1.5,borderColor:c.gold,borderRadius:16,paddingVertical:13,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>حسابي</Text></Pressable>
-        <Pressable onPress={()=>setView('home')} style={{marginTop:10,paddingVertical:10,alignItems:'center'}}><Text style={{color:c.green}}>رجوع إلى الرئيسية</Text></Pressable>
+        <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:10,alignItems:'center'}}><Text style={{color:c.green}}>رجوع إلى الرئيسية</Text></Pressable>
+      </ScrollView>}
+      {view==='memo'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
+        <View style={{backgroundColor:'#1F4D36',borderRadius:24,borderWidth:1.5,borderColor:c.gold,padding:20}}>
+          <Text style={{color:'#F3DC8A',fontSize:22,fontWeight:'700',textAlign:'right'}}>الحفظ والمراجعة</Text>
+          <Text style={{color:'#E9E4D0',textAlign:'right',marginTop:6}}>{memo.plan?('محفوظ: '+memorizedCount+' صفحة'):'حدّد خطتك لتبدأ'}</Text>
+        </View>
+        {!memo.plan?<>
+          <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:20}}>الهدف</Text>
+          <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:8}}>
+            {[['quran','حفظ القرآن كاملاً'],['surah','حفظ سورة'],['maintain','تثبيت المحفوظ']].map(([k,l])=><Pressable key={k} onPress={()=>{setMGoal(k);if(k==='quran'){setMFrom(1);setMTo(604);}}} style={chipS(mGoal===k)}><Text style={{color:mGoal===k?'#FFFFFF':c.text}}>{l}</Text></Pressable>)}
+          </View>
+          {mGoal==='surah'&&<View style={{...cardS,maxHeight:260}}>
+            <ScrollView style={{maxHeight:230}}>
+              {CH.map(x=><Pressable key={x.id} onPress={()=>{const pg=AYL.filter(y=>y.s===x.id).map(y=>y.p);if(pg.length){setMFrom(Math.min(...pg));setMTo(Math.max(...pg));}setMSurah(x.id);}} style={{paddingVertical:8,borderBottomWidth:0.5,borderColor:c.gold}}><Text style={{color:mSurah===x.id?c.green:c.text,fontWeight:mSurah===x.id?'700':'400',textAlign:'right'}}>{x.id+'. '+x.n}</Text></Pressable>)}
+            </ScrollView>
+          </View>}
+          <View style={{flexDirection:'row-reverse',marginTop:12}}>
+            <View style={{flex:1,marginLeft:6}}><Text style={{color:c.sub,textAlign:'right',fontSize:12}}>من صفحة</Text><TextInput value={String(mFrom)} onChangeText={v=>setMFrom(+v||1)} keyboardType="number-pad" style={inputS}/></View>
+            <View style={{flex:1,marginRight:6}}><Text style={{color:c.sub,textAlign:'right',fontSize:12}}>إلى صفحة</Text><TextInput value={String(mTo)} onChangeText={v=>setMTo(+v||604)} keyboardType="number-pad" style={inputS}/></View>
+          </View>
+          <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:20}}>الكميات</Text>
+          {[['الحفظ الجديد (صفحات يومياً)',mNew,setMNew,0,10],['المراجعة القريبة (صفحات يومياً)',mNear,setMNear,0,10],['المراجعة البعيدة (صفحات يومياً)',mFar,setMFar,0,10]].map(([l,v,set,mn,mx])=><View key={l} style={{...cardS,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+            <Text style={{color:c.text,flex:1,textAlign:'right'}}>{l}</Text>
+            <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+              <Pressable onPress={()=>set(Math.min(mx,v+1))} style={{width:34,height:34,borderRadius:17,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>+</Text></Pressable>
+              <Text style={{color:c.text,fontSize:17,marginHorizontal:12,minWidth:20,textAlign:'center'}}>{v}</Text>
+              <Pressable onPress={()=>set(Math.max(mn,v-1))} style={{width:34,height:34,borderRadius:17,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>−</Text></Pressable>
+            </View>
+          </View>)}
+          <Pressable onPress={startPlan} style={{...primaryB,marginTop:18}}><Text style={{color:'#FFFFFF',fontSize:16}}>ابدأ الخطة</Text></Pressable>
+        </>:<>
+          <View style={cardS}>
+            <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right'}}>{'إنجاز مهام اليوم: '+finishedTasks+' من 3'}</Text>
+            <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:10,overflow:'hidden'}}><View style={{width:Math.round(finishedTasks/3*100)+'%',height:10,backgroundColor:c.green}}/></View>
+          </View>
+          {[['new','الحفظ الجديد'],['near','المراجعة القريبة'],['far','المراجعة البعيدة']].map(([k,title])=>{const list=tasksToday[k]||[];return <View key={k} style={cardS}>
+            <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+              <Text style={{color:c.text,fontSize:16,fontWeight:'700'}}>{title}</Text>
+              <Text style={{color:kindDone(k)?c.green:c.sub,fontSize:12,fontWeight:'700'}}>{kindDone(k)?'مكتملة':(list.length+' صفحة')}</Text>
+            </View>
+            {list.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا توجد مهام لهذا القسم اليوم</Text>}
+            {list.length>0&&<Pressable onPress={()=>go(list[0])} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:9,alignItems:'center'}}><Text style={{color:c.text}}>افتح المصحف على الصفحة {list[0]}</Text></Pressable>}
+            {list.map(p=>{const rated=k==='new'?doneToday.new&&doneToday.new[p]:doneToday[k]&&doneToday[k][p];return <View key={p} style={{marginTop:12,borderTopWidth:0.5,borderColor:c.gold,paddingTop:10}}>
+              <Text style={{color:c.text,textAlign:'right'}}>{'صفحة '+p+' • '+pageRangeText(p)}</Text>
+              {k==='new'?<Pressable disabled={!!rated} onPress={()=>markNewDone(p)} style={{marginTop:8,backgroundColor:rated?c.band:'#1F4D36',borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>{rated?'تم الحفظ':'تم الحفظ'}</Text></Pressable>
+              :<View style={{flexDirection:'row-reverse',marginTop:8}}>
+                {[['mastered','متقن'],['review','يحتاج مراجعة'],['reinforce','يحتاج تثبيت']].map(([r,l])=><Pressable key={r} disabled={!!rated} onPress={()=>rateReview(p,k,r)} style={{flex:1,marginHorizontal:3,backgroundColor:rated===r?'#1F4D36':c.band,borderRadius:12,paddingVertical:8,alignItems:'center'}}><Text style={{color:rated===r?'#FFFFFF':c.text,fontSize:12}}>{l}</Text></Pressable>)}
+              </View>}
+            </View>;})}
+          </View>;})}
+          <View style={{...cardS,marginTop:14}}>
+            <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>الكميات</Text>
+            {[['الحفظ الجديد',memo.plan.dailyNew,'dailyNew'],['المراجعة القريبة',memo.plan.reviewRecent,'reviewRecent'],['المراجعة البعيدة',memo.plan.reviewFar,'reviewFar']].map(([l,v,key])=><View key={key} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',marginTop:10}}>
+              <Text style={{color:c.text}}>{l}</Text>
+              <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+                <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,[key]:Math.min(10,(v||0)+1)}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+</Text></Pressable>
+                <Text style={{color:c.text,marginHorizontal:10,minWidth:16,textAlign:'center'}}>{v}</Text>
+                <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,[key]:Math.max(0,(v||0)-1)}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>−</Text></Pressable>
+              </View>
+            </View>)}
+          </View>
+          <Pressable onPress={()=>saveMemo({...memo,plan:null,assigned:{}})} style={{...dangerB,marginTop:14}}><Text style={{color:'#B3261E'}}>إيقاف الخطة وإعادة إعدادها</Text></Pressable>
+        </>}
+        <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع إلى الرئيسية</Text></Pressable>
       </ScrollView>}
       {view==='log'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
         <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>سجّل قراءة اليوم</Text>
@@ -915,7 +1049,7 @@ function AppInner(){
         {todayLog.length>0&&<View style={{marginTop:24}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>قرأت اليوم</Text>{todayLog.map((x,i)=><Text key={i} style={{color:c.sub,textAlign:'right',marginTop:6}}>{'من صفحة '+x.from+' إلى '+x.to}</Text>)}</View>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
-      {!mush&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
+      {!mush&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&view!=='memo'&&view!=='notifs'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
     </View>

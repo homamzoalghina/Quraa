@@ -147,3 +147,42 @@ export async function markNotificationRead(id) {
   const {error} = await supabase.from('notifications').update({read: true}).eq('id', id);
   if (error) throw error;
 }
+
+// ---- الدعوات والأعضاء (batch v1) ----
+export async function createInvite(communityId, email, maxUses) {
+  const {data, error} = await supabase.rpc('create_invite', {p_community: communityId, p_email: email || null, p_max: maxUses || 1});
+  if (error) throw error;
+  return data;
+}
+export async function redeemInvite(codeOrId) {
+  const {data, error} = await supabase.rpc('redeem_invite', {p_code: codeOrId});
+  if (error) throw error;
+  return data;
+}
+export async function revokeInvite(id) {
+  const {error} = await supabase.rpc('revoke_invite', {p_id: id});
+  if (error) throw error;
+}
+export async function listInvites(communityId) {
+  const {data, error} = await supabase.from('community_invites').select('id,code,email,uses,max_uses,status,expires_at')
+    .eq('community_id', communityId).eq('status', 'active').order('created_at', {ascending: false});
+  if (error) throw error;
+  return data || [];
+}
+export async function listMyInvites() {
+  const {data, error} = await supabase.from('community_invites').select('id,email,community_id,status,communities(name)')
+    .eq('status', 'active').gt('expires_at', new Date().toISOString());
+  if (error) throw error;
+  const {data: {user}} = await supabase.auth.getUser();
+  return (data || []).filter(x => x.email && user && x.email.toLowerCase() === (user.email || '').toLowerCase());
+}
+export async function listMembers(communityId) {
+  const {data, error} = await supabase.from('community_members').select('user_id,role,display_name')
+    .eq('community_id', communityId).order('joined_at', {ascending: true});
+  if (error) throw error;
+  return data || [];
+}
+export async function manageMember(communityId, userId, action) {
+  const {error} = await supabase.rpc('manage_member', {p_community: communityId, p_user: userId, p_action: action});
+  if (error) throw error;
+}

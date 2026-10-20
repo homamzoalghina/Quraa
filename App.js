@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
-import {View,Text,Image,ScrollView,FlatList,Pressable,Modal,TextInput,useWindowDimensions,useColorScheme,StatusBar,Share,PanResponder,I18nManager,Animated,AppState} from 'react-native';
+import {View,Text,Image,ScrollView,FlatList,Pressable,Modal,TextInput,useWindowDimensions,useColorScheme,StatusBar,Share,PanResponder,I18nManager,Animated,AppState,BackHandler} from 'react-native';
+import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useFonts} from 'expo-font';
 import * as Font from 'expo-font';
 import PAGE_FONTS from './pageFontSources';
@@ -253,7 +254,8 @@ const khatmaStats=(k,readLog,today)=>{
   for(let off=-elapsed;off<k.days-elapsed;off++){const n=slotsOfDay(off);totalSlots+=n;if(off<0)elapsedSlots+=n;}
   const expected=totalSlots>0?Math.min(604,Math.ceil(604*(elapsedSlots+todaySlots)/totalSlots)):0;
   return {done,remaining,elapsed,daysLeft:Math.max(1,k.days-elapsed),daily,slotPages,todayOn,expected,behind:expected-done,pct:Math.round(done/604*100)};};
-export default function App(){
+function AppInner(){
+  const insets=useSafeAreaInsets();
   const [ok]=useFonts({Hafs:require('./Hafs.ttf'),SurahHdr:require('./SurahHdr.ttf')});
   const dark=useColorScheme()==='dark',{width,height}=useWindowDimensions();
   const c=dark?{bg:'#0E1310',page:'#131A15',head:'#1A241D',band:'#173A2A',text:'#F3EFE2',sub:'#A3A08F',green:'#7FD4A0',gold:'#D8B24A',sel:'#2C3D2A',bar:'#143626'}
@@ -355,6 +357,13 @@ export default function App(){
   const act=(fn,ok)=>fn().then(()=>note(ok)).catch(e=>note(e&&e.message?e.message:'حدث خطأ، حاول مرة ثانية'));
   const loadCom=()=>{if(!user)return;CM.canCreateCommunity().then(setCanMakeCom).catch(()=>{});CM.myCommunities().then(setMyComs).catch(()=>{});CM.listApproved().then(setDiscover).catch(()=>{});if(member&&member.role==='owner'){CM.listPending().then(setPendingComs).catch(()=>{});CM.listOpenReports().then(setReports).catch(()=>{});}};
   useEffect(()=>{if(view==='com')loadCom();},[view,user,member]);
+  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{
+    if(view==='grp'){setView('comd');return true;}
+    if(view==='comd'){setView('com');return true;}
+    if(view==='khatma'&&(kDetail||kCreating)){setKDetail(false);setKCreating(false);setKEdit(null);return true;}
+    if(view!=='home'){setView('home');return true;}
+    return false;});
+    return()=>sub.remove();},[view,kDetail,kCreating]);
   const refreshC=c=>{CM.myRole(c.id).then(setCRole).catch(()=>{});CM.listGroups(c.id).then(setCGroups).catch(()=>{});CM.listPosts(c.id,null).then(setCPosts).catch(()=>{});CM.myJoinStatus(c.id).then(setCJoin).catch(()=>{});CM.listRequests(c.id).then(setCReqs).catch(()=>setCReqs([]));};
   const refreshG=g=>{CM.isGroupMember(g.id).then(setGMember).catch(()=>{});CM.listPosts(selC.id,g.id).then(setGPosts).catch(()=>{});};
   const openCom=c=>{setSelC(c);setCRole(null);setCReqs([]);setCJoin(null);setCPosts([]);setCGroups([]);setPostText('');setGName('');setGDesc('');setCEdit(false);setView('comd');refreshC(c);};
@@ -818,8 +827,8 @@ export default function App(){
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
     </View>
-    <View pointerEvents={show?'auto':'none'} style={{height:84,opacity:show?1:0}}>
-      <View style={{position:'absolute',left:12,right:12,bottom:8,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
+    <View pointerEvents={show?'auto':'none'} style={{height:84+insets.bottom,opacity:show?1:0}}>
+      <View style={{position:'absolute',left:12,right:12,bottom:8+insets.bottom,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
         <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="المزيد" ic="ellipsis-horizontal"/></View>
       <Pressable onPress={()=>setView('rec')} onLongPress={()=>setFab(true)} delayLongPress={2000} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:31,backgroundColor:c.band,borderWidth:3,borderColor:(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
         <Ionicons name="mic" size={30} color="#fff"/></Pressable></View>
@@ -880,4 +889,8 @@ export default function App(){
           <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
   </View>;
+}
+
+export default function App(){
+  return <SafeAreaProvider><AppInner/></SafeAreaProvider>;
 }

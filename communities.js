@@ -42,7 +42,9 @@ export async function listPending() {
   return data || [];
 }
 export async function myCommunities() {
-  const {data, error} = await supabase.from('community_members').select('role, communities(id,name,description,visibility,status)');
+  const u = await uid();
+  if (!u) return [];
+  const {data, error} = await supabase.from('community_members').select('role, communities(id,name,description,visibility,status)').eq('user_id', u);
   if (error) throw error;
   return (data || []).filter(r => r.communities).map(r => ({...r.communities, role: r.role}));
 }

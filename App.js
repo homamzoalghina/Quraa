@@ -175,20 +175,26 @@ const fontOf=p=>pfLoaded.has(p)?'QPCPage'+p:'Hafs';
 const ayaGlyph=(s,a)=>{const e=AY.get(s+':'+a);const p=e&&e.p;if(!p)return '';const g=pfLoaded.has(p);const r=[];(PAGES[p-1]||[]).forEach(l=>{if(l.k!=='a')return;l.w.forEach(w=>{if(w[1]===s&&w[2]===a)r.push(g?(w[3]||w[0]):w[0]);});});return r.join(' ');};
 const fmtText=(L,wi)=>L.map(o=>o.t+' ﴿'+o.a+'﴾ ['+CH[o.s-1].n+' '+o.a+']'+(wi&&TR[o.s+':'+o.a]?'\n'+TR[o.s+':'+o.a]:'')).join('\n\n');
 function KhatmaCard({d}){
-  return <View style={{width:720,backgroundColor:'#0F5132',borderRadius:36,padding:14}}>
+  return <View style={{width:720,backgroundColor:'#1F4D36',borderRadius:36,padding:14}}>
     <View style={{borderWidth:4,borderColor:'#D4AF37',borderRadius:28,padding:30,backgroundColor:'#FFFDF7'}}>
-      <Text style={{fontFamily:'Hafs',fontSize:44,color:'#0F5132',textAlign:'center'}}>ختمتي</Text>
-      <Text style={{fontSize:26,color:'#6B6B60',textAlign:'center',marginTop:6}}>{'بدأتها '+d.start+' • المدة '+d.days+' يوم'}</Text>
-      <Text style={{fontSize:120,fontWeight:'700',color:'#0F5132',textAlign:'center',marginTop:20,lineHeight:130}}>{d.pct+'%'}</Text>
-      <View style={{height:22,borderRadius:11,backgroundColor:'#E7E2D2',marginTop:14,overflow:'hidden'}}><View style={{width:d.pct+'%',height:22,backgroundColor:'#0F5132'}}/></View>
-      <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:26}}>
-        <Text style={{fontSize:26,color:'#1B1B18'}}>{'المقروءة: '+d.done+' من 604'}</Text>
-        <Text style={{fontSize:26,color:'#1B1B18'}}>{'المتبقي: '+d.remaining}</Text>
+      <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}>
+        <Image source={require('./icon.png')} style={{width:92,height:92,borderRadius:20}}/>
+        <Text style={{fontFamily:'Hafs',fontSize:34,color:'#1F4D36'}}>{d.name||'ختمة'}</Text>
       </View>
-      <Text style={{fontSize:24,color:'#6B6B60',textAlign:'center',marginTop:18}}>{'الأيام المتبقية: '+d.daysLeft}</Text>
-      <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'center',marginTop:30}}>
-        <Image source={require('./icon.png')} style={{width:84,height:84,borderRadius:18}}/>
-        <Text style={{fontSize:40,fontWeight:'700',color:'#0F5132',marginRight:14}}>قُرّاء</Text>
+      <Text style={{fontSize:24,color:'#6E6A5C',textAlign:'center',marginTop:16}}>{'بدأتها '+d.start+' • المدة '+d.days+' يوم'}</Text>
+      <Text style={{fontSize:120,fontWeight:'700',color:'#1F4D36',textAlign:'center',marginTop:10,lineHeight:130}}>{d.pct+'%'}</Text>
+      <View style={{height:22,borderRadius:11,backgroundColor:'#E7E2D2',marginTop:10,overflow:'hidden'}}><View style={{width:d.pct+'%',height:22,backgroundColor:'#1F4D36'}}/></View>
+      <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:22}}>
+        <Text style={{fontSize:26,color:'#15150F'}}>{'المقروءة: '+d.done+' من 604'}</Text>
+        <Text style={{fontSize:26,color:'#15150F'}}>{'المتبقي: '+d.remaining}</Text>
+      </View>
+      <Text style={{fontSize:24,color:'#6E6A5C',textAlign:'center',marginTop:14}}>{'الأيام المتبقية: '+d.daysLeft}</Text>
+      <View style={{marginTop:22,backgroundColor:'#F3E3A6',borderRadius:18,padding:16}}>
+        <Text style={{fontSize:22,color:'#15150F',textAlign:'center'}}>{'آخر ما وصلت إليه'}</Text>
+        <Text style={{fontSize:26,fontWeight:'700',color:'#15150F',textAlign:'center',marginTop:6}}>{d.last}</Text>
+      </View>
+      <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'center',marginTop:26}}>
+        <Text style={{fontSize:36,fontWeight:'700',color:'#1F4D36'}}>قُرّاء</Text>
       </View>
     </View></View>;}
 function MultiCard({list,wi}){
@@ -230,6 +236,7 @@ const WDN=['الأحد','الاثنين','الثلاثاء','الأربعاء','
 const KP_LIST=[['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
 const splitPages=t=>{const base=Math.floor(t/5),rem=t%5;return [0,1,2,3,4].map(i=>base+(i<rem?1:0));};
 const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);
+const lastAyahOnPage=p=>{let last=null;(PAGES[p-1]||[]).forEach(l=>{if(l.k!=='a')return;l.w.forEach(w=>{if(MARK.test(w[0]))return;last={s:w[1],a:w[2]};});});return last?(CH[last.s-1].n+' - آية '+last.a):'';};
 const khatmaDoneSet=(k,readLog)=>{const set=new Set();Object.entries(readLog).forEach(([day,arr])=>{if(day<k.start)return;arr.forEach(r=>{if(day===k.start&&k.createdAt&&(!r.t||r.t<k.createdAt))return;for(let i=r.from;i<=r.to;i++)set.add(i);});});return set;};
 const slotOn=(sch,wd,key)=>((sch||{})[wd]||{})[key]!==false;
 const khatmaStats=(k,readLog,today)=>{
@@ -357,6 +364,9 @@ export default function App(){
   const ghostB={borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
+  const [notifs,setNotifs]=useState([]);
+  useEffect(()=>{if(view==='more'&&user)CM.listNotifications().then(setNotifs).catch(()=>{});},[view,user]);
+  const markRead=n=>{if(n.read)return;CM.markNotificationRead(n.id).then(()=>setNotifs(prev=>prev.map(x=>x.id===n.id?{...x,read:true}:x))).catch(()=>{});};
   const [openPost,setOpenPost]=useState(null),[cmts,setCmts]=useState({}),[cmtText,setCmtText]=useState({});
   const authorName=(user&&(user.user_metadata?.full_name||user.email))||'عضو';
   const loadComments=pid=>{CM.listComments(pid).then(list=>setCmts(prev=>({...prev,[pid]:list}))).catch(()=>{});};
@@ -550,8 +560,9 @@ export default function App(){
             <Text style={{color:c.green,fontSize:22,fontWeight:'700',marginTop:6}}>{(kh.name||'ختمة')+' • '+kst.pct+'%'}</Text>
             <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:12,overflow:'hidden'}}><View style={{width:kst.pct+'%',height:10,backgroundColor:c.green}}/></View>
             <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:12}}><Text style={{color:c.sub}}>{'المقروءة: '+kst.done+' من 604'}</Text><Text style={{color:c.sub}}>{'المتبقي: '+kst.remaining+' صفحة'}</Text></View>
-            <Pressable onPress={()=>{setSelKh(kh.id);setKDetail(true);setKCreating(false);setView('khatma');}} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>عرض الختمة</Text></Pressable>
+            <Pressable onPress={()=>{setKDetail(false);setKCreating(false);setView('khatma');}} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>عرض ختماتي</Text></Pressable>
           </>:<>
+            <Text style={{color:c.text,textAlign:'right',marginTop:8,fontSize:16,lineHeight:24}}>هل تريد البدء بختمة جديدة؟</Text>
             <Pressable onPress={()=>{resetKForm();setKCreating(true);setView('khatma');}} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>نعم</Text></Pressable>
           </>}
         </View>
@@ -604,6 +615,7 @@ export default function App(){
             <Text style={{color:c.sub,textAlign:'right',marginTop:10}}>{'الأيام المتبقية: '+kst.daysLeft}</Text>
             <Text style={{color:kst.behind>0?'#B3261E':c.green,textAlign:'right',marginTop:10,fontWeight:'700'}}>{kst.behind>0?'متأخر '+kst.behind+' صفحة، الورد اليومي زاد للتعويض':'أنت على المسار'}</Text>
           </View>
+          <Pressable onPress={()=>{const arr=[...khatmaDoneSet(kh,readLog)];const mp=arr.length?Math.max(...arr):0;sendShot({kh:{name:kh.name||'ختمة',start:kh.start,days:kh.days,pct:kst.pct,done:kst.done,remaining:kst.remaining,daysLeft:kst.daysLeft,last:mp?('صفحة '+mp+' - '+lastAyahOnPage(mp)):'لم تبدأ القراءة بعد'}},'ختمتي '+(kh.name||'')+' على قُرّاء: '+kst.pct+'%');}} style={{marginTop:16,borderWidth:1.5,borderColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#1F4D36',fontSize:16,fontWeight:'700'}}>مشاركة الختمة</Text></Pressable>
           <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>{'ورد اليوم: '+kst.daily+' صفحة'}</Text>
           {KP_LIST.map(([key,name])=>{const on=kst.todayOn[key];return <View key={key} style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:10,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:12}}>
             <View><Text style={{color:c.text,fontSize:15,textAlign:'right'}}>{name}</Text><Text style={{color:c.sub,fontSize:12,textAlign:'right'}}>{on?(kh.prayers[key]==='after'?'بعد الصلاة':'قبل الصلاة'):'يوم راحة لهذه الصلاة'}</Text></View>
@@ -728,7 +740,7 @@ export default function App(){
         {(cRole==='manager'||member?.role==='owner')&&cReqs.length>0&&<>
           <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>طلبات الانضمام</Text>
           {cReqs.map(r=><View key={r.user_id} style={cardS}>
-            <Text style={{color:c.sub,textAlign:'right'}}>طلب انضمام جديد</Text>
+            <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{r.display_name||'مستخدم'}</Text><Text style={{color:c.sub,textAlign:'right',fontSize:12}}>{'يطلب الانضمام • '+String(r.created_at||'').slice(0,10)}</Text>
             <View style={{flexDirection:'row-reverse',marginTop:6}}>
               <Pressable onPress={()=>{act(()=>CM.reviewJoin(selC.id,r.user_id,true),'تمت الموافقة');setTimeout(()=>refreshC(selC),700);}} style={{...primaryB,flex:1,marginLeft:6}}><Text style={{color:'#FFFFFF'}}>قبول</Text></Pressable>
               <Pressable onPress={()=>{act(()=>CM.reviewJoin(selC.id,r.user_id,false),'تم الرفض');setTimeout(()=>refreshC(selC),700);}} style={{...dangerB,flex:1,marginRight:6}}><Text style={{color:'#B3261E'}}>رفض</Text></Pressable>
@@ -769,6 +781,19 @@ export default function App(){
         </>}
         <Pressable onPress={()=>openCom(selC)} style={{marginTop:24,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع إلى المجتمع</Text></Pressable>
       </ScrollView>}
+      {view==='more'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:28}}>
+        <Text style={{color:c.text,fontSize:24,fontWeight:'700',textAlign:'right',marginTop:6}}>المزيد</Text>
+        <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>الإشعارات</Text>
+        {!user&&<Text style={{color:c.sub,textAlign:'right',marginTop:10}}>سجّل دخولك لعرض الإشعارات</Text>}
+        {user&&notifs.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:10}}>لا توجد إشعارات</Text>}
+        {user&&notifs.map(n=><Pressable key={n.id} onPress={()=>markRead(n)} style={{marginTop:10,backgroundColor:n.read?c.head:(c.sel||c.head),borderRadius:18,borderWidth:1,borderColor:c.gold,padding:14}}>
+          <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16,fontWeight:'700'}}>{n.title}</Text>{!n.read&&<View style={{width:9,height:9,borderRadius:5,backgroundColor:'#B3261E'}}/>}</View>
+          {!!n.body&&<Text style={{color:c.sub,textAlign:'right',marginTop:6,lineHeight:21}}>{n.body}</Text>}
+          <Text style={{color:c.sub,textAlign:'right',marginTop:6,fontSize:11}}>{String(n.created_at||'').slice(0,16).replace('T',' ')}</Text>
+        </Pressable>)}
+        <Pressable onPress={()=>setView('account')} style={{marginTop:26,borderWidth:1.5,borderColor:c.gold,borderRadius:16,paddingVertical:13,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>حسابي</Text></Pressable>
+        <Pressable onPress={()=>setView('home')} style={{marginTop:10,paddingVertical:10,alignItems:'center'}}><Text style={{color:c.green}}>رجوع إلى الرئيسية</Text></Pressable>
+      </ScrollView>}
       {view==='log'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
         <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>سجّل قراءة اليوم</Text>
         <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>اكتب الصفحات اللي قرأتها اليوم</Text>
@@ -789,7 +814,7 @@ export default function App(){
         {todayLog.length>0&&<View style={{marginTop:24}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>قرأت اليوم</Text>{todayLog.map((x,i)=><Text key={i} style={{color:c.sub,textAlign:'right',marginTop:6}}>{'من صفحة '+x.from+' إلى '+x.to}</Text>)}</View>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
-      {!mush&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
+      {!mush&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
     </View>

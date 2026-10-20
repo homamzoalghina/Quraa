@@ -58,7 +58,7 @@ export async function myJoinStatus(communityId) {
   return data?.status || null;
 }
 export async function listRequests(communityId) {
-  const {data, error} = await supabase.from('community_join_requests').select('user_id,status,created_at')
+  const {data, error} = await supabase.from('community_join_requests').select('user_id,status,created_at,display_name')
     .eq('community_id', communityId).eq('status', 'pending').order('created_at', {ascending: true});
   if (error) throw error;
   return data || [];
@@ -132,5 +132,16 @@ export async function listOpenReports() {
 }
 export async function closeReport(id) {
   const {error} = await supabase.from('reports').update({status: 'closed'}).eq('id', id);
+  if (error) throw error;
+}
+
+export async function listNotifications() {
+  const {data, error} = await supabase.from('notifications').select('id,kind,title,body,read,created_at')
+    .order('created_at', {ascending: false}).limit(50);
+  if (error) throw error;
+  return data || [];
+}
+export async function markNotificationRead(id) {
+  const {error} = await supabase.from('notifications').update({read: true}).eq('id', id);
   if (error) throw error;
 }

@@ -77,3 +77,18 @@ export async function pushAll(snap) {
   const bad = res.find(r => r.error);
   if (bad) throw bad.error;
 }
+
+// ---- خطة الحفظ والمراجعة ----
+export async function pullMemo() {
+  const {data: {user}} = await supabase.auth.getUser();
+  if (!user) return null;
+  const {data, error} = await supabase.from('memo_state').select('data').maybeSingle();
+  if (error) throw error;
+  return data?.data || null;
+}
+export async function pushMemo(memo) {
+  const {data: {user}} = await supabase.auth.getUser();
+  if (!user) return;
+  const {error} = await supabase.from('memo_state').upsert({user_id: user.id, data: memo, updated_at: new Date().toISOString()});
+  if (error) throw error;
+}

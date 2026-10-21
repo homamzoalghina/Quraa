@@ -11,7 +11,7 @@ import RNShare from 'react-native-share';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
-import {pullAll,pushAll} from './sync';
+import {pullAll,pushAll,pullMemo,pushMemo} from './sync';
 import * as CM from './communities';
 import PAGES from './pages.json';
 import META from './chapters.json';
@@ -388,10 +388,14 @@ function AppInner(){
   const [notifs,setNotifs]=useState([]);
   const [memo,setMemo]=useState({plan:null,pages:{},done:{},assigned:{}});
   const [addFrom,setAddFrom]=useState(1),[addTo,setAddTo]=useState(1);
-  const saveMemo=n=>{setMemo(n);AsyncStorage.setItem('memo',JSON.stringify(n)).catch(()=>{});};
+  const saveMemo=n=>{const m={...n,updated:Date.now()};setMemo(m);AsyncStorage.setItem('memo',JSON.stringify(m)).catch(()=>{});};
   const [mFrom,setMFrom]=useState(1),[mTo,setMTo]=useState(604),[mGoal,setMGoal]=useState('quran'),[mNew,setMNew]=useState(2),[mNear,setMNear]=useState(2),[mFar,setMFar]=useState(1),[mSurah,setMSurah]=useState(null);
   useEffect(()=>{AsyncStorage.getItem('memo').then(v=>{if(v)setMemo({plan:null,pages:{},done:{},assigned:{},...JSON.parse(v)});}).catch(()=>{});},[]);
   const todayS=dstr(new Date());
+  // عند تسجيل الدخول: إذا السحابة أحدث، نأخذ نسختها
+  useEffect(()=>{if(!user)return;pullMemo().then(cm=>{if(cm&&(cm.updated||0)>(memo.updated||0)){setMemo(cm);AsyncStorage.setItem('memo',JSON.stringify(cm)).catch(()=>{});}}).catch(()=>{});},[user]);
+  // أي تغيير في الخطة يُرفع للحساب بعد ثانية ونص
+  useEffect(()=>{if(!user||!synced)return;const t=setTimeout(()=>{pushMemo(memo).catch(()=>{});},1500);return()=>clearTimeout(t);},[memo,user,synced]);
   // تثبيت قائمة مهام اليوم أول مرة يُفتح فيها اليوم، عشان ما تتغير خلال اليوم
   useEffect(()=>{if(!memo.plan)return;if(memo.assigned&&memo.assigned[todayS])return;const a=memoPool(memo,todayS);const keep=Object.fromEntries(Object.entries({...(memo.assigned||{}),[todayS]:a}).slice(-30));saveMemo({...memo,assigned:keep});},[memo.plan,view]);
   const tasksToday=memo.assigned&&memo.assigned[todayS]?memo.assigned[todayS]:{new:[],near:[],far:[]};

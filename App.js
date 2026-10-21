@@ -200,15 +200,17 @@ function KhatmaCard({d}){
     </View></View>;}
 function MultiCard({list,wi}){
   const f=list[0],la=list[list.length-1];
+  const trs=list.map(o=>TR[o.s+':'+o.a]).filter(Boolean).join(' ');
   return <View style={{width:720,backgroundColor:'#FFFDF7',padding:24}}>
     <View style={{borderWidth:4,borderColor:'#B8901F',padding:14}}>
-      <Text style={{fontFamily:'Hafs',fontSize:30,color:'#0F5132',textAlign:'center'}}>{CH[f.s-1].n+' '+f.a+' - '+CH[la.s-1].n+' '+la.a}</Text>
-      <View style={{marginTop:16}}>{list.map((o,i)=><View key={i} style={{marginBottom:12}}>
-        <Text style={{fontFamily:fontOf(o.p),fontSize:32,lineHeight:60,color:'#1B1B18',textAlign:'center',writingDirection:'rtl'}}>{ayaGlyph(o.s,o.a)}</Text>
-        {wi&&TR[o.s+':'+o.a]?<Text style={{fontSize:20,lineHeight:28,color:'#444',textAlign:'left'}}>{TR[o.s+':'+o.a]}</Text>:null}
-      </View>)}</View>
-    </View>
-    <Brand/></View>;}
+      <View style={{borderWidth:2,borderColor:'#0F5132',padding:18}}>
+        <Mark/>
+        <Band ch={CH[f.s-1]}/>
+        <Text style={{fontFamily:'Hafs',fontSize:34,lineHeight:68,color:'#1B1B18',textAlign:'center',writingDirection:'rtl',marginTop:24}}>{list.map((o,i)=><Text key={i} style={{fontFamily:fontOf(o.p)}}>{ayaGlyph(o.s,o.a)+' '}</Text>)}</Text>
+        {wi&&!!trs&&<Text style={{fontSize:20,lineHeight:30,color:'#444',textAlign:'left',marginTop:12}}>{trs}</Text>}
+        <Text style={{color:'#6B6B60',fontSize:20,textAlign:'center',marginTop:14}}>{CH[f.s-1].n+' '+f.a+' - '+(CH[la.s-1].n===CH[f.s-1].n?'':CH[la.s-1].n+' ')+la.a}</Text>
+        <View style={{flexDirection:'row-reverse',alignSelf:'stretch',justifyContent:'flex-start',marginTop:10}}><Brand/></View>
+      </View></View></View>;}
 function ShareCard({o,wi}){
   const ch=CH[o.s-1];const tr=TR[o.s+':'+o.a];
   return <View style={{width:720,backgroundColor:'#FFFDF7',padding:24}}>
@@ -385,6 +387,7 @@ function AppInner(){
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
   const [memo,setMemo]=useState({plan:null,pages:{},done:{},assigned:{}});
+  const [addFrom,setAddFrom]=useState(1),[addTo,setAddTo]=useState(1);
   const saveMemo=n=>{setMemo(n);AsyncStorage.setItem('memo',JSON.stringify(n)).catch(()=>{});};
   const [mFrom,setMFrom]=useState(1),[mTo,setMTo]=useState(604),[mGoal,setMGoal]=useState('quran'),[mNew,setMNew]=useState(2),[mNear,setMNear]=useState(2),[mFar,setMFar]=useState(1),[mSurah,setMSurah]=useState(null);
   useEffect(()=>{AsyncStorage.getItem('memo').then(v=>{if(v)setMemo({plan:null,pages:{},done:{},assigned:{},...JSON.parse(v)});}).catch(()=>{});},[]);
@@ -405,6 +408,8 @@ function AppInner(){
     else next={...cur,status:'review',nextDue:addDaysStr(todayS,1),weight:(cur.weight||0)+2};
     const done={...memo.done,[todayS]:{...doneToday,[kind]:{...(doneToday[kind]||{}),[p]:rating}}};saveMemo({...memo,pages:{...memo.pages,[p]:next},done});};
   const memorizedCount=Object.keys(memo.pages||{}).length;
+  const addMemorized=(f,t)=>{const a2=Math.max(1,Math.min(604,+f||1)),b2=Math.max(1,Math.min(604,+t||1));const lo=Math.min(a2,b2),hi=Math.max(a2,b2);const pages={...memo.pages};for(let p=lo;p<=hi;p++){if(!pages[p])pages[p]={status:'mastered',nextDue:addDaysStr(todayS,7),weight:0,learned:todayS};}
+    saveMemo({...memo,plan:memo.plan||{goal:'maintain',from:lo,to:hi,queue:[],dailyNew:mNew,reviewRecent:mNear,reviewFar:mFar,startDay:todayS},pages,assigned:{}});note('أُضيف المحفوظ للمراجعة');};
 
   const [showNewGroup,setShowNewGroup]=useState(false);
   const [comTab,setComTab]=useState('search'),[searchMode,setSearchMode]=useState('name');
@@ -622,18 +627,13 @@ function AppInner(){
         </View>
 
         {/* الحفظ والمراجعة */}
-        <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right',marginTop:22}}>الحفظ والمراجعة</Text>
-        <View style={{flexDirection:'row-reverse',marginTop:10}}>
-          <View style={{flex:1,marginLeft:6,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:14}}>
-            <Text style={{color:c.text,fontSize:15,fontWeight:'700',textAlign:'right'}}>الحفظ</Text>
-            <Text style={{color:c.sub,fontSize:12,textAlign:'right',marginTop:6}}>لم تُحدد خطة حفظ بعد</Text>
-            <Pressable onPress={()=>setView('memo')} style={{marginTop:12,backgroundColor:'#1F4D36',borderRadius:14,paddingVertical:10,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:14}}>ابدأ الحفظ</Text></Pressable>
-          </View>
-          <View style={{flex:1,marginRight:6,backgroundColor:c.head,borderRadius:20,borderWidth:1,borderColor:c.gold,padding:14}}>
-            <Text style={{color:c.text,fontSize:15,fontWeight:'700',textAlign:'right'}}>المراجعة</Text>
-            <Text style={{color:c.sub,fontSize:12,textAlign:'right',marginTop:6}}>لم تُحدد خطة مراجعة بعد</Text>
-            <Pressable onPress={()=>setView('memo')} style={{marginTop:12,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:10,alignItems:'center'}}><Text style={{color:c.text,fontSize:14}}>ابدأ المراجعة</Text></Pressable>
-          </View>
+        <View style={{marginTop:22,backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:18}}>
+          <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>الحفظ والمراجعة</Text>
+          {memo.plan?<>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:8}}>{'محفوظ: '+memorizedCount+' صفحة'}</Text>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:4}}>{'مهام اليوم: '+finishedTasks+' من 3'}</Text>
+          </>:<Text style={{color:c.sub,textAlign:'right',marginTop:8,lineHeight:22}}>لم تُحدد خطة حفظ بعد</Text>}
+          <Pressable onPress={()=>setView('memo')} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>{memo.plan?'افتح الحفظ والمراجعة':'ابدأ الحفظ'}</Text></Pressable>
         </View>
 
         {/* إنجازاتك */}
@@ -654,15 +654,15 @@ function AppInner(){
           <Text style={{color:c.sub,fontSize:14,marginTop:4}}>{user.email||''}</Text>
           <View style={{alignSelf:'stretch',marginTop:24,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:14}}>
             <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{premium?'عضوية مميزة':'عضوية عادية'}</Text>
-            <Pressable onPress={()=>setView('com')} style={{marginTop:12,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
-              <Text style={{color:c.sub}}>المجتمع</Text>
-              <Text style={{color:c.green}}>لست عضواً في مجتمع</Text>
-            </Pressable>
+            
             <Text style={{color:c.sub,textAlign:'right',marginTop:12}}>{'أيام القراءة المتتالية: '+S.cur}</Text>
             <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>{'نسبة القرآن المسجّلة صوتياً: '+recPct+'%'}</Text>
           </View>
           <Pressable onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,paddingHorizontal:28}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></Pressable>
-        </>:<Text style={{color:c.sub,marginTop:20}}>لست مسجّلاً الدخول</Text>}
+        </>:<>
+          <View style={{alignItems:'center',marginTop:20}}><Text style={{color:c.sub,textAlign:'center'}}>لست مسجّلاً الدخول</Text><Pressable onPress={()=>signInWithGoogle().then(x=>{if(x)note('تم تسجيل الدخول');}).catch(e=>note('تعذر تسجيل الدخول: '+(e.message||e)))} style={{backgroundColor:'#1F4D36',borderRadius:14,paddingVertical:13,paddingHorizontal:24,marginTop:14}}><Text style={{color:'#FFFFFF',fontSize:16}}>تسجيل الدخول بـ Google</Text></Pressable></View>
+          <Pressable onPress={()=>signInWithGoogle().then(x=>{if(x)note('تم تسجيل الدخول');}).catch(e=>note('تعذر تسجيل الدخول: '+(e.message||e)))} style={{marginTop:18,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:13,paddingHorizontal:26,flexDirection:'row-reverse',alignItems:'center'}}><Ionicons name="logo-google" size={20} color="#FFFFFF"/><Text style={{color:'#FFFFFF',fontSize:16,marginRight:10}}>تسجيل الدخول بـ Google</Text></Pressable>
+        </>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:16,padding:8}}><Text style={{color:c.green,fontSize:15}}>رجوع</Text></Pressable>
       </ScrollView>}
       {view==='khatma'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
@@ -985,7 +985,7 @@ function AppInner(){
             <View style={{flex:1,marginRight:6}}><Text style={{color:c.sub,textAlign:'right',fontSize:12}}>إلى صفحة</Text><TextInput value={String(mTo)} onChangeText={v=>setMTo(+v||604)} keyboardType="number-pad" style={inputS}/></View>
           </View>
           <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:20}}>الكميات</Text>
-          {[['الحفظ الجديد (صفحات يومياً)',mNew,setMNew,0,10],['المراجعة القريبة (صفحات يومياً)',mNear,setMNear,0,10],['المراجعة البعيدة (صفحات يومياً)',mFar,setMFar,0,10]].map(([l,v,set,mn,mx])=><View key={l} style={{...cardS,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+          {[['الحفظ الجديد (صفحات يومياً)',mNew,setMNew,0,20],['المراجعة القريبة (صفحات يومياً)',mNear,setMNear,0,50],['المراجعة البعيدة (صفحات يومياً)',mFar,setMFar,0,50]].map(([l,v,set,mn,mx])=><View key={l} style={{...cardS,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
             <Text style={{color:c.text,flex:1,textAlign:'right'}}>{l}</Text>
             <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
               <Pressable onPress={()=>set(Math.min(mx,v+1))} style={{width:34,height:34,borderRadius:17,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>+</Text></Pressable>
@@ -994,6 +994,15 @@ function AppInner(){
             </View>
           </View>)}
           <Pressable onPress={startPlan} style={{...primaryB,marginTop:18}}><Text style={{color:'#FFFFFF',fontSize:16}}>ابدأ الخطة</Text></Pressable>
+          <View style={{...cardS,marginTop:18}}>
+            <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>إضافة محفوظ سابق للمراجعة</Text>
+            <View style={{flexDirection:'row-reverse',marginTop:8}}>
+              <View style={{flex:1,marginLeft:6}}><Text style={{color:c.sub,textAlign:'right',fontSize:12}}>من صفحة</Text><TextInput value={String(addFrom)} onChangeText={v=>setAddFrom(+v||1)} keyboardType="number-pad" style={inputS}/></View>
+              <View style={{flex:1,marginRight:6}}><Text style={{color:c.sub,textAlign:'right',fontSize:12}}>إلى صفحة</Text><TextInput value={String(addTo)} onChangeText={v=>setAddTo(+v||1)} keyboardType="number-pad" style={inputS}/></View>
+            </View>
+            <Pressable onPress={()=>addMemorized(addFrom,addTo)} style={{...primaryB,marginTop:10}}><Text style={{color:'#FFFFFF'}}>أضف المحفوظ</Text></Pressable>
+          </View>
+
         </>:<>
           <View style={cardS}>
             <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right'}}>{'إنجاز مهام اليوم: '+finishedTasks+' من 3'}</Text>
@@ -1019,11 +1028,19 @@ function AppInner(){
             {[['الحفظ الجديد',memo.plan.dailyNew,'dailyNew'],['المراجعة القريبة',memo.plan.reviewRecent,'reviewRecent'],['المراجعة البعيدة',memo.plan.reviewFar,'reviewFar']].map(([l,v,key])=><View key={key} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',marginTop:10}}>
               <Text style={{color:c.text}}>{l}</Text>
               <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
-                <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,[key]:Math.min(10,(v||0)+1)}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+</Text></Pressable>
+                <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,[key]:Math.min(key==='dailyNew'?20:50,(v||0)+1)}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+</Text></Pressable>
                 <Text style={{color:c.text,marginHorizontal:10,minWidth:16,textAlign:'center'}}>{v}</Text>
                 <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,[key]:Math.max(0,(v||0)-1)}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>−</Text></Pressable>
               </View>
             </View>)}
+          </View>
+          <View style={{...cardS,marginTop:14}}>
+            <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>إضافة محفوظ سابق للمراجعة</Text>
+            <View style={{flexDirection:'row-reverse',marginTop:8}}>
+              <View style={{flex:1,marginLeft:6}}><Text style={{color:c.sub,textAlign:'right',fontSize:12}}>من صفحة</Text><TextInput value={String(addFrom)} onChangeText={v=>setAddFrom(+v||1)} keyboardType="number-pad" style={inputS}/></View>
+              <View style={{flex:1,marginRight:6}}><Text style={{color:c.sub,textAlign:'right',fontSize:12}}>إلى صفحة</Text><TextInput value={String(addTo)} onChangeText={v=>setAddTo(+v||1)} keyboardType="number-pad" style={inputS}/></View>
+            </View>
+            <Pressable onPress={()=>addMemorized(addFrom,addTo)} style={{...primaryB,marginTop:10}}><Text style={{color:'#FFFFFF'}}>أضف المحفوظ</Text></Pressable>
           </View>
           <Pressable onPress={()=>saveMemo({...memo,plan:null,assigned:{}})} style={{...dangerB,marginTop:14}}><Text style={{color:'#B3261E'}}>إيقاف الخطة وإعادة إعدادها</Text></Pressable>
         </>}

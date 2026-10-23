@@ -246,9 +246,11 @@ const lastReadPageOf=(k,readLog)=>{let best=null;Object.entries(readLog).forEach
 const lastReadAny=readLog=>{let best=null;Object.entries(readLog).forEach(([day,arr])=>arr.forEach(r=>{const t=r.t||0;if(!best||t>best.t)best={t,page:r.to};}));return best?best.page:null;};
 const totalPagesRead=readLog=>{const set=new Set();Object.values(readLog).forEach(arr=>arr.forEach(r=>{for(let i=r.from;i<=r.to;i++)set.add(i);}));return set.size;};
 const addDaysStr=(day,n)=>{const d=new Date(day+'T00:00:00');d.setDate(d.getDate()+n);return dstr(d);};
+const qOf=v=>(v&&typeof v.q==='number')?v.q:100;
+const qColor=q=>q>=75?'#1F7A4D':q>=50?'#E0B53A':q>=25?'#E27A2E':'#B3261E';
 const memoPool=(memo,today)=>{const pages=memo.pages||{};const list=Object.entries(pages).map(([p,v])=>({p:+p,...v}));
-  const nearPool=list.filter(x=>x.status!=='mastered'&&x.nextDue<=today).sort((a,b)=>(b.weight-a.weight)||(a.nextDue<b.nextDue?-1:a.nextDue>b.nextDue?1:a.p-b.p)).map(x=>x.p);
-  const farPool=list.filter(x=>x.status==='mastered'&&x.nextDue<=today).sort((a,b)=>(a.nextDue<b.nextDue?-1:a.nextDue>b.nextDue?1:a.p-b.p)).map(x=>x.p);
+  const nearPool=list.filter(x=>(x.status!=='mastered'||qOf(x)<75)&&x.nextDue<=today).sort((a,b)=>(qOf(a)-qOf(b))||(a.nextDue<b.nextDue?-1:a.nextDue>b.nextDue?1:a.p-b.p)).map(x=>x.p);
+  const farPool=list.filter(x=>x.status==='mastered'&&qOf(x)>=75&&x.nextDue<=today).sort((a,b)=>(a.nextDue<b.nextDue?-1:a.nextDue>b.nextDue?1:a.p-b.p)).map(x=>x.p);
   const plan=memo.plan||{};
   const newPages=(plan.queue||[]).filter(p=>!pages[p]).slice(0,plan.dailyNew||2);
   return {new:newPages,near:nearPool.slice(0,plan.reviewRecent??2),far:farPool.slice(0,plan.reviewFar??1)};};
@@ -269,7 +271,11 @@ const khatmaStats=(k,readLog,today)=>{
 function AppInner(){
   const insets=useSafeAreaInsets();
   const [ok]=useFonts({Hafs:require('./Hafs.ttf'),SurahHdr:require('./SurahHdr.ttf')});
-  const dark=useColorScheme()==='dark',{width,height}=useWindowDimensions();
+  const sysDark=useColorScheme()==='dark';
+  const [themeMode,setThemeMode]=useState('system');
+  useEffect(()=>{AsyncStorage.getItem('theme').then(v=>{if(v)setThemeMode(v);}).catch(()=>{});},[]);
+  const dark=themeMode==='dark'||(themeMode==='system'&&sysDark);
+  const {width,height}=useWindowDimensions();
   const c=dark?{bg:'#0E1310',page:'#131A15',head:'#1A241D',band:'#173A2A',text:'#F3EFE2',sub:'#A3A08F',green:'#7FD4A0',gold:'#D8B24A',sel:'#2C3D2A',bar:'#143626'}
               :CL;
   const [view,setView]=useState('m'),[page,setPage]=useState(1),[sel,setSel]=useState(null),[marks,setMarks]=useState([]),[q,setQ]=useState(''),[ready,setReady]=useState(false),[toast,setToast]=useState('');
@@ -390,8 +396,8 @@ function AppInner(){
   const [mTab,setMTab]=useState('pages'),[mEdit,setMEdit]=useState(null),[mQ,setMQ]=useState('100'),[mShowPlan,setMShowPlan]=useState(false);
   const juzRange=n=>{const list=META.j||[];const i=list.findIndex(x=>x.n===n);if(i<0)return [];const start=list[i].p;const end=i+1<list.length?list[i+1].p-1:604;const out=[];for(let p=start;p<=end;p++)out.push(p);return out;};
   const surahRange=id=>{const pg=AYL.filter(y=>y.s===id).map(y=>y.p);if(!pg.length)return [];const lo=Math.min(...pg),hi=Math.max(...pg);const out=[];for(let p=lo;p<=hi;p++)out.push(p);return out;};
-  const setMemorized=(list,q)=>{const pages={...memo.pages};const qq=Math.max(0,Math.min(100,+q||0));list.forEach(p=>{const prev=pages[p]||{};pages[p]={...prev,status:'mastered',q:qq,nextDue:prev.nextDue&&prev.status==='mastered'?prev.nextDue:addDaysStr(todayS,7),weight:prev.weight||0,learned:prev.learned||todayS};});saveMemo({...memo,pages,assigned:{}});note('تم تسجيل الحفظ');setMEdit(null);};
-  const confirmDone=(p,kind)=>{const prev=memo.pages[p]||{weight:0};let next;if(kind==='new')next={...prev,status:'review',nextDue:addDaysStr(todayS,1),weight:1,learned:prev.learned||todayS};else next={...prev,status:'mastered',nextDue:addDaysStr(todayS,14),weight:Math.max(0,(prev.weight||0)-1)};const done={...memo.done,[todayS]:{...doneToday,[kind]:{...(doneToday[kind]||{}),[p]:true}}};saveMemo({...memo,pages:{...memo.pages,[p]:next},done});};
+  const setMemorized=(list,q)=>{const pages={...memo.pages};const qq=Math.max(0,Math.min(100,+q||0));list.forEach(p=>{const prev=pages[p]||{};pages[p]={...prev,status:'mastered',q:qq,nextDue:todayS,weight:prev.weight||0,learned:prev.learned||todayS};});const {[todayS]:_x,...rest}=(memo.assigned||{});saveMemo({...memo,pages,assigned:rest});note('تم تسجيل الحفظ');setMEdit(null);};
+  const confirmDone=(p,kind)=>{const prev=memo.pages[p]||{weight:0};let next;if(kind==='new')next={...prev,status:'review',nextDue:addDaysStr(todayS,1),weight:1,learned:prev.learned||todayS};else {const qq=qOf(prev);next={...prev,status:qq>=75?'mastered':'review',nextDue:addDaysStr(todayS,qq>=75?14:qq>=50?3:1),weight:Math.max(0,(prev.weight||0)-1)};}const done={...memo.done,[todayS]:{...doneToday,[kind]:{...(doneToday[kind]||{}),[p]:true}}};saveMemo({...memo,pages:{...memo.pages,[p]:next},done});};
   const confirmPlan=()=>{const queue=Array.from({length:604},(_,i)=>i+1);saveMemo({...memo,plan:{queue,dailyNew:mNew,reviewRecent:mNear,reviewFar:mFar,startDay:todayS},assigned:{}});setMShowPlan(false);note('تم تأكيد الخطة');};
   const saveMemo=n=>{const m={...n,updated:Date.now()};setMemo(m);AsyncStorage.setItem('memo',JSON.stringify(m)).catch(()=>{});};
   const [mFrom,setMFrom]=useState(1),[mTo,setMTo]=useState(604),[mGoal,setMGoal]=useState('quran'),[mNew,setMNew]=useState(2),[mNear,setMNear]=useState(2),[mFar,setMFar]=useState(1),[mSurah,setMSurah]=useState(null);
@@ -402,7 +408,7 @@ function AppInner(){
   // أي تغيير في الخطة يُرفع للحساب بعد ثانية ونص
   useEffect(()=>{if(!user||!synced)return;const t=setTimeout(()=>{pushMemo(memo).catch(()=>{});},1500);return()=>clearTimeout(t);},[memo,user,synced]);
   // تثبيت قائمة مهام اليوم أول مرة يُفتح فيها اليوم، عشان ما تتغير خلال اليوم
-  useEffect(()=>{if(!memo.plan)return;if(memo.assigned&&memo.assigned[todayS])return;const a=memoPool(memo,todayS);const keep=Object.fromEntries(Object.entries({...(memo.assigned||{}),[todayS]:a}).slice(-30));saveMemo({...memo,assigned:keep});},[memo.plan,view]);
+  useEffect(()=>{if(!memo.plan)return;if(memo.assigned&&memo.assigned[todayS])return;const a=memoPool(memo,todayS);const keep=Object.fromEntries(Object.entries({...(memo.assigned||{}),[todayS]:a}).slice(-30));saveMemo({...memo,assigned:keep});},[memo.plan,view,memo.pages,memo.assigned]);
   const tasksToday=memo.assigned&&memo.assigned[todayS]?memo.assigned[todayS]:{new:[],near:[],far:[]};
   const doneToday=(memo.done&&memo.done[todayS])||{new:{},near:{},far:{}};
   const kindDone=k=>k==='new'?tasksToday.new.every(p=>doneToday.new&&doneToday.new[p]):tasksToday[k].every(p=>doneToday[k]&&doneToday[k][p]);
@@ -417,6 +423,17 @@ function AppInner(){
     else next={...cur,status:'review',nextDue:addDaysStr(todayS,1),weight:(cur.weight||0)+2};
     const done={...memo.done,[todayS]:{...doneToday,[kind]:{...(doneToday[kind]||{}),[p]:rating}}};saveMemo({...memo,pages:{...memo.pages,[p]:next},done});};
   const memorizedCount=Object.keys(memo.pages||{}).length;
+  const renderEditor=()=><View style={{...cardS,marginTop:12}}>
+    <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{'تسجيل حفظ: '+mEdit.label}</Text>
+    <Text style={{color:c.sub,textAlign:'right',marginTop:6,fontSize:12}}>جودة الحفظ من 100</Text>
+    <TextInput value={mQ} onChangeText={setMQ} keyboardType="number-pad" style={inputS}/>
+    <View style={{flexDirection:'row-reverse',marginTop:6}}>
+      <Pressable onPress={()=>setMEdit(null)} style={{...ghostB,flex:1,marginLeft:6}}><Text style={{color:c.text}}>إلغاء</Text></Pressable>
+      <Pressable onPress={()=>setMemorized(mEdit.list,mQ)} style={{...primaryB,flex:1,marginRight:6}}><Text style={{color:'#FFFFFF'}}>حفظ</Text></Pressable>
+    </View>
+  </View>;
+  const avgQ=list=>{const got=list.filter(p=>memo.pages[p]);if(!got.length)return null;return Math.round(got.reduce((a,p)=>a+qOf(memo.pages[p]),0)/got.length);};
+
   const addMemorized=(f,t)=>{const a2=Math.max(1,Math.min(604,+f||1)),b2=Math.max(1,Math.min(604,+t||1));const lo=Math.min(a2,b2),hi=Math.max(a2,b2);const pages={...memo.pages};for(let p=lo;p<=hi;p++){if(!pages[p])pages[p]={status:'mastered',nextDue:addDaysStr(todayS,7),weight:0,learned:todayS};}
     saveMemo({...memo,plan:memo.plan||{goal:'maintain',from:lo,to:hi,queue:[],dailyNew:mNew,reviewRecent:mNear,reviewFar:mFar,startDay:todayS},pages,assigned:{}});note('أُضيف المحفوظ للمراجعة');};
 
@@ -959,6 +976,12 @@ function AppInner(){
           <Ionicons name="settings-outline" size={26} color={c.green}/>
         </View>
         <Pressable onPress={()=>setView('account')} style={{marginTop:20,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>حسابي</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
+        <View style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
+          <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>المظهر</Text>
+          <View style={{flexDirection:'row-reverse',marginTop:10}}>
+            {[['light','نهاري'],['dark','ليلي'],['system','النظام']].map(([k,l])=><Pressable key={k} onPress={()=>{setThemeMode(k);AsyncStorage.setItem('theme',k).catch(()=>{});}} style={chipS(themeMode===k)}><Text style={{color:themeMode===k?'#FFFFFF':c.text}}>{l}</Text></Pressable>)}
+          </View>
+        </View>
         <Pressable onPress={()=>setView('notifs')} style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الإشعارات</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
         {user&&<Pressable onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:16,paddingVertical:13,alignItems:'center'}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></Pressable>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:14,padding:10,alignItems:'center'}}><Text style={{color:c.green}}>رجوع إلى الرئيسية</Text></Pressable>
@@ -977,6 +1000,9 @@ function AppInner(){
       {view==='memo'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
         <View style={{backgroundColor:'#1F4D36',borderRadius:24,borderWidth:1.5,borderColor:c.gold,padding:20}}>
           <Text style={{color:'#F3DC8A',fontSize:22,fontWeight:'700',textAlign:'right'}}>حفظك</Text>
+          <View style={{flexDirection:'row-reverse',justifyContent:'space-around',marginTop:12}}>
+            {[['#1F7A4D',75,100,'ممتاز'],['#E0B53A',50,74,'جيد'],['#E27A2E',25,49,'يحتاج تثبيت'],['#B3261E',0,24,'يحتاج إعادة']].map(([col,lo,hi,label])=>{const n=Object.values(memo.pages||{}).filter(v=>{const q=qOf(v);return q>=lo&&q<=hi;}).length;return <View key={label} style={{alignItems:'center',flex:1}}><View style={{width:16,height:16,borderRadius:8,backgroundColor:col}}/><Text style={{color:'#F3DC8A',fontSize:16,fontWeight:'700',marginTop:4}}>{n}</Text><Text style={{color:'#E9E4D0',fontSize:10,textAlign:'center'}}>{label}</Text></View>;})}
+          </View>
           <View style={{flexDirection:'row-reverse',alignItems:'flex-end',justifyContent:'space-between',marginTop:8}}>
             <Text style={{color:'#FFFFFF',fontSize:40,fontWeight:'700'}}>{Math.round(memorizedCount/604*100)+'%'}</Text>
             <Text style={{color:'#E9E4D0',fontSize:14}}>{memorizedCount+' من 604 صفحة'}</Text>
@@ -987,31 +1013,26 @@ function AppInner(){
           {[['pages','الصفحات'],['juz','الأجزاء'],['surah','السور']].map(([k,l])=><Pressable key={k} onPress={()=>{setMTab(k);setMEdit(null);}} style={{flex:1,paddingVertical:10,borderRadius:14,backgroundColor:mTab===k?'#1F4D36':'transparent',alignItems:'center'}}><Text style={{color:mTab===k?'#F3DC8A':c.text,fontWeight:'700'}}>{l}</Text></Pressable>)}
         </View>
 
+        {mEdit&&mEdit.key&&mEdit.key.startsWith('p')&&renderEditor()}
         {mTab==='pages'&&<View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:14}}>
-          {Array.from({length:604},(_,i)=>i+1).map(p=>{const got=!!memo.pages[p];return <Pressable key={p} onPress={()=>{setMEdit({label:'صفحة '+p,list:[p]});setMQ(String(memo.pages[p]?.q??100));}} style={{width:'14.28%',alignItems:'center',paddingVertical:5}}>
-            <View style={{width:30,height:30,borderRadius:15,borderWidth:got?0:1.5,borderColor:'#9AA09A',backgroundColor:got?c.green:'transparent',alignItems:'center',justifyContent:'center'}}>
-              {got?<Ionicons name="checkmark" size={16} color="#FFFFFF"/>:<Text style={{color:'#9AA09A',fontSize:11}}>{p}</Text>}
+          {Array.from({length:604},(_,i)=>i+1).map(p=>{const got=!!memo.pages[p];const col=got?qColor(qOf(memo.pages[p])):null;return <Pressable key={p} onPress={()=>{setMEdit({key:'p'+p,label:'صفحة '+p,list:[p]});setMQ(String(memo.pages[p]?.q??100));}} style={{width:'14.28%',alignItems:'center',paddingVertical:5}}>
+            <View style={{width:30,height:30,borderRadius:15,borderWidth:got?0:1.5,borderColor:'#9AA09A',backgroundColor:got?col:'transparent',alignItems:'center',justifyContent:'center'}}>
+              {got?<Text style={{color:'#FFFFFF',fontSize:10,fontWeight:'700'}}>{qOf(memo.pages[p])}</Text>:<Text style={{color:'#9AA09A',fontSize:11}}>{p}</Text>}
             </View></Pressable>;})}
         </View>}
 
         {(mTab==='juz'||mTab==='surah')&&<View style={{marginTop:14}}>
-          {(mTab==='juz'?(META.j||[]).map(j=>({key:'j'+j.n,label:'الجزء '+j.n,list:juzRange(j.n)})):CH.map(x=>({key:'s'+x.id,label:x.id+'. '+x.n,list:surahRange(x.id)}))).map(row=>{const all=row.list.length>0&&row.list.every(p=>!!memo.pages[p]);return <View key={row.key} style={{...cardS,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}>
-            <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
-              <View style={{width:26,height:26,borderRadius:13,borderWidth:all?0:1.5,borderColor:'#9AA09A',backgroundColor:all?c.green:'transparent',alignItems:'center',justifyContent:'center'}}>{all&&<Ionicons name="checkmark" size={15} color="#FFFFFF"/>}</View>
-              <Text style={{color:c.text,marginRight:10,fontWeight:'700'}}>{row.label}</Text>
+          {(mTab==='juz'?(META.j||[]).map(j=>({key:'j'+j.n,label:'الجزء '+j.n,list:juzRange(j.n)})):CH.map(x=>({key:'s'+x.id,label:x.id+'. '+x.n,list:surahRange(x.id)}))).map(row=>{const all=row.list.length>0&&row.list.every(p=>!!memo.pages[p]);const av=avgQ(row.list);const col=av===null?null:qColor(av);return <View key={row.key}>
+            <View style={{...cardS,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}>
+              <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+                <View style={{width:26,height:26,borderRadius:13,borderWidth:all?0:1.5,borderColor:'#9AA09A',backgroundColor:all?col:'transparent',alignItems:'center',justifyContent:'center'}}>{all&&<Ionicons name="checkmark" size={15} color="#FFFFFF"/>}</View>
+                <Text style={{color:c.text,marginRight:10,fontWeight:'700'}}>{row.label}</Text>
+                {av!==null&&<Text style={{color:col,marginRight:8,fontSize:12,fontWeight:'700'}}>{av}</Text>}
+              </View>
+              <Pressable onPress={()=>{setMEdit({key:row.key,label:row.label,list:row.list});setMQ(String(av??100));}} style={{width:34,height:34,borderRadius:17,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:20}}>+</Text></Pressable>
             </View>
-            <Pressable onPress={()=>{setMEdit({label:row.label,list:row.list});setMQ('100');}} style={{width:34,height:34,borderRadius:17,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:20}}>+</Text></Pressable>
+            {mEdit&&mEdit.key===row.key&&renderEditor()}
           </View>;})}
-        </View>}
-
-        {mEdit&&<View style={{...cardS,marginTop:16}}>
-          <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{'تسجيل حفظ: '+mEdit.label}</Text>
-          <Text style={{color:c.sub,textAlign:'right',marginTop:6,fontSize:12}}>جودة الحفظ من 100</Text>
-          <TextInput value={mQ} onChangeText={setMQ} keyboardType="number-pad" style={inputS}/>
-          <View style={{flexDirection:'row-reverse',marginTop:6}}>
-            <Pressable onPress={()=>setMEdit(null)} style={{...ghostB,flex:1,marginLeft:6}}><Text style={{color:c.text}}>إلغاء</Text></Pressable>
-            <Pressable onPress={()=>setMemorized(mEdit.list,mQ)} style={{...primaryB,flex:1,marginRight:6}}><Text style={{color:'#FFFFFF'}}>حفظ</Text></Pressable>
-          </View>
         </View>}
 
         <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:24}}>خطتك</Text>

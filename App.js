@@ -250,7 +250,9 @@ const qOf=v=>(v&&typeof v.q==='number')?v.q:100;
 const qColor=q=>q>=75?'#1F7A4D':q>=50?'#E0B53A':q>=25?'#E27A2E':'#B3261E';
 const memoPool=(memo,today)=>{const pages=memo.pages||{};const list=Object.entries(pages).map(([p,v])=>({p:+p,...v}));
   const nearPool=list.filter(x=>(x.status!=='mastered'||qOf(x)<75)&&x.nextDue<=today).sort((a,b)=>(qOf(a)-qOf(b))||(a.nextDue<b.nextDue?-1:a.nextDue>b.nextDue?1:a.p-b.p)).map(x=>x.p);
-  const farPool=list.filter(x=>x.status==='mastered'&&qOf(x)>=75&&x.nextDue<=today).sort((a,b)=>(a.nextDue<b.nextDue?-1:a.nextDue>b.nextDue?1:a.p-b.p)).map(x=>x.p);
+  const farAll=list.filter(x=>x.status==='mastered'&&qOf(x)>=75).sort((a,b)=>(a.nextDue<b.nextDue?-1:a.nextDue>b.nextDue?1:a.p-b.p));
+  const farDue=farAll.filter(x=>x.nextDue<=today);
+  const farPool=(farDue.length?farDue:farAll).map(x=>x.p);
   const plan=memo.plan||{};
   const newPages=(plan.queue||[]).filter(p=>!pages[p]).slice(0,plan.dailyNew||2);
   return {new:newPages,near:nearPool.slice(0,plan.reviewRecent??2),far:farPool.slice(0,plan.reviewFar??1)};};
@@ -392,6 +394,7 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
+  const [memoPgOpen,setMemoPgOpen]=useState(false),[memoPgQ,setMemoPgQ]=useState('100');
   const [memo,setMemo]=useState({plan:null,pages:{},done:{},assigned:{}});
   const [mTab,setMTab]=useState('pages'),[mEdit,setMEdit]=useState(null),[mQ,setMQ]=useState('100'),[mShowPlan,setMShowPlan]=useState(false);
   const juzRange=n=>{const list=META.j||[];const i=list.findIndex(x=>x.n===n);if(i<0)return [];const start=list[i].p;const end=i+1<list.length?list[i+1].p-1:604;const out=[];for(let p=start;p<=end;p++)out.push(p);return out;};
@@ -1091,7 +1094,7 @@ function AppInner(){
     </View>
     <View pointerEvents={show?'auto':'none'} style={{height:84+insets.bottom,opacity:show?1:0}}>
       <View style={{position:'absolute',left:12,right:12,bottom:8+insets.bottom,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
-        <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="المزيد" ic="ellipsis-horizontal"/></View>
+        <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="الإعدادات" ic="settings-outline"/></View>
       <Pressable onPress={()=>setView('rec')} onLongPress={()=>setFab(true)} delayLongPress={2000} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:31,backgroundColor:c.band,borderWidth:3,borderColor:(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
         <Ionicons name="mic" size={30} color="#fff"/></Pressable></View>
     {!!toast&&<View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
@@ -1102,8 +1105,23 @@ function AppInner(){
           <Item ic="search" t="البحث" sub="البحث عن آية أو كلمة" f={()=>setView('s')}/>
           <Item ic="bookmark-outline" t="إضافة علامة مرجعية" sub="حفظ موضع القراءة الحالي" f={()=>{setView('m');togglePage();}}/>
           <Item ic="bookmarks-outline" t="علاماتي المرجعية" sub="عرض العلامات المحفوظة" f={()=>setView('b')}/>
+          <Item ic="school-outline" t="حفظتها للصفحة" sub="تسجيل حفظ هذه الصفحة وجودتها" f={()=>{setMemoPgQ('100');setMemoPgOpen(true);}}/>
           <Item ic="share-social-outline" t="مشاركة الصفحة" sub="صورة الصفحة مع السورة والجزء" f={()=>pageFlow(page,'سورة '+SN(sn)+' · الجزء '+cj+' · الصفحة '+page)}/>
         </View></Pressable></Modal>
+
+    <Modal visible={memoPgOpen} transparent animationType="fade" onRequestClose={()=>setMemoPgOpen(false)}>
+      <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.4)',justifyContent:'center',padding:24}]} onPress={()=>setMemoPgOpen(false)}>
+        <Pressable onPress={()=>{}} style={{backgroundColor:c.page,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:18}}>
+          <Text style={{color:c.text,fontWeight:'700',textAlign:'right',fontSize:16}}>{'تسجيل حفظ الصفحة '+page}</Text>
+          <Text style={{color:c.sub,textAlign:'right',marginTop:6,fontSize:12}}>جودة الحفظ من 100</Text>
+          <TextInput value={memoPgQ} onChangeText={setMemoPgQ} keyboardType="number-pad" style={inputS}/>
+          <View style={{flexDirection:'row-reverse',marginTop:8}}>
+            <Pressable onPress={()=>setMemoPgOpen(false)} style={{...ghostB,flex:1,marginLeft:6}}><Text style={{color:c.text}}>إلغاء</Text></Pressable>
+            <Pressable onPress={()=>{setMemorized([page],memoPgQ);setMemoPgOpen(false);}} style={{...primaryB,flex:1,marginRight:6}}><Text style={{color:'#FFFFFF'}}>حفظ</Text></Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
 
     <Modal visible={fab} transparent animationType="fade" onRequestClose={()=>setFab(false)}>
       <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.45)',justifyContent:'flex-end',alignItems:'center',paddingBottom:100}]} onPress={()=>setFab(false)}>

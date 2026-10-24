@@ -249,14 +249,8 @@ const addDaysStr=(day,n)=>{const d=new Date(day+'T00:00:00');d.setDate(d.getDate
 const qOf=v=>(v&&typeof v.q==='number')?v.q:100;
 const qColor=q=>q>=75?'#1F7A4D':q>=50?'#E0B53A':q>=25?'#E27A2E':'#B3261E';
 const memoPool=(memo,today)=>{const pages=memo.pages||{};const plan=memo.plan||{};
-  const list=Object.entries(pages).map(([p,v])=>({p:+p,...v}));
-  const newPages=(plan.queue||[]).filter(p=>!pages[p]).slice(0,plan.dailyNew||2);
-  const revKey=x=>x.lastRev||x.learned||'0000-00-00';
-  const byLeastRecent=(a,b)=>(revKey(a)<revKey(b)?-1:revKey(a)>revKey(b)?1:a.p-b.p);
-  const closest=[...list].filter(x=>x.learned).sort((a,b)=>(a.learned>b.learned?-1:a.learned<b.learned?1:b.p-a.p)).slice(0,Math.max(10,(plan.reviewRecent||2)*4));
-  const near=closest.sort(byLeastRecent).slice(0,plan.reviewRecent??2).map(x=>x.p);
-  const far=list.filter(x=>!near.includes(x.p)).sort(byLeastRecent).slice(0,plan.reviewFar??1).map(x=>x.p);
-  return {new:newPages,near,far};};
+  const newPages=(plan.queue||[]).filter(p=>!pages[p]).slice(0,plan.dailyNew||1);
+  return {new:newPages,near:[],far:[]};};
 const khatmaStats=(k,readLog,today)=>{
   const done=Math.min(604,khatmaDoneSet(k,readLog).size);const remaining=604-done;
   const elapsed=Math.max(0,daysBetween(k.start,today));const sch=k.schedule||{};
@@ -397,13 +391,14 @@ function AppInner(){
   const [notifs,setNotifs]=useState([]);
   const [memoPgOpen,setMemoPgOpen]=useState(false),[memoPgQ,setMemoPgQ]=useState('100');
   const [memo,setMemo]=useState({plan:null,pages:{},done:{},assigned:{}});
+  const [mPlanP,setMPlanP]=useState(null);
   const [mTab,setMTab]=useState('pages'),[mEdit,setMEdit]=useState(null),[mQ,setMQ]=useState('100'),[mShowPlan,setMShowPlan]=useState(false);
   const juzRange=n=>{const list=META.j||[];const i=list.findIndex(x=>x.n===n);if(i<0)return [];const start=list[i].p;const end=i+1<list.length?list[i+1].p-1:604;const out=[];for(let p=start;p<=end;p++)out.push(p);return out;};
   const surahRange=id=>{const pg=AYL.filter(y=>y.s===id).map(y=>y.p);if(!pg.length)return [];const lo=Math.min(...pg),hi=Math.max(...pg);const out=[];for(let p=lo;p<=hi;p++)out.push(p);return out;};
   const setMemorized=(list,q)=>{const pages={...memo.pages};const qq=Math.max(0,Math.min(100,+q||0));list.forEach(p=>{const prev=pages[p]||{};pages[p]={...prev,status:'review',q:qq,learned:prev.learned||todayS,lastRev:prev.lastRev||todayS};});const {[todayS]:_x,...rest}=(memo.assigned||{});saveMemo({...memo,pages,assigned:rest});note('تم تسجيل الحفظ');setMEdit(null);};
   const unmemorize=list=>{const pages={...memo.pages};list.forEach(p=>{delete pages[p];});const {[todayS]:_x,...rest}=(memo.assigned||{});saveMemo({...memo,pages,assigned:rest});note('تم إلغاء الحفظ');setMEdit(null);};
   const confirmDone=(p,kind)=>{const prev=memo.pages[p]||{};const next={...prev,learned:prev.learned||todayS,lastRev:todayS,status:'review'};const done={...memo.done,[todayS]:{...doneToday,[kind]:{...(doneToday[kind]||{}),[p]:true}}};saveMemo({...memo,pages:{...memo.pages,[p]:next},done});};
-  const confirmPlan=()=>{const queue=Array.from({length:604},(_,i)=>i+1);saveMemo({...memo,plan:{queue,dailyNew:mNew,reviewRecent:mNear,reviewFar:mFar,startDay:todayS},assigned:{}});setMShowPlan(false);note('تم تأكيد الخطة');};
+  const confirmPlan=()=>{const queue=Array.from({length:604},(_,i)=>i+1);saveMemo({...memo,plan:{queue,dailyNew:mNew,reviewRecent:0,reviewFar:0,startDay:todayS},assigned:{}});setMShowPlan(false);note('تم تأكيد الخطة');};
   const saveMemo=n=>{const m={...n,updated:Date.now()};setMemo(m);AsyncStorage.setItem('memo',JSON.stringify(m)).catch(()=>{});};
   const [mFrom,setMFrom]=useState(1),[mTo,setMTo]=useState(604),[mGoal,setMGoal]=useState('quran'),[mNew,setMNew]=useState(2),[mNear,setMNear]=useState(2),[mFar,setMFar]=useState(1),[mSurah,setMSurah]=useState(null);
   useEffect(()=>{AsyncStorage.getItem('memo').then(v=>{if(v)setMemo({plan:null,pages:{},done:{},assigned:{},...JSON.parse(v)});}).catch(()=>{});},[]);
@@ -420,7 +415,7 @@ function AppInner(){
   const finishedTasks=['new','near','far'].filter(kindDone).length;
   const startPlan=()=>{const a=Math.max(1,Math.min(604,+mFrom||1)),b=Math.max(1,Math.min(604,+mTo||604));const lo=Math.min(a,b),hi=Math.max(a,b);const queue=[];for(let p=lo;p<=hi;p++)queue.push(p);
     const pages={};if(mGoal==='maintain')queue.forEach(p=>{pages[p]={status:'mastered',nextDue:addDaysStr(todayS,7),weight:0,learned:todayS};});
-    saveMemo({plan:{goal:mGoal,from:lo,to:hi,queue:mGoal==='maintain'?[]:queue,dailyNew:mNew,reviewRecent:mNear,reviewFar:mFar,startDay:todayS},pages,done:{},assigned:{}});note('بدأت خطة الحفظ');};
+    saveMemo({plan:{goal:mGoal,from:lo,to:hi,queue:mGoal==='maintain'?[]:queue,dailyNew:mNew,reviewRecent:0,reviewFar:0,startDay:todayS},pages,done:{},assigned:{}});note('بدأت خطة الحفظ');};
   const markNewDone=p=>{const pages={...memo.pages,[p]:{status:'review',nextDue:addDaysStr(todayS,1),weight:1,learned:todayS}};const done={...memo.done,[todayS]:{...doneToday,new:{...(doneToday.new||{}),[p]:true}}};saveMemo({...memo,pages,done});};
   const rateReview=(p,kind,rating)=>{const cur=memo.pages[p]||{weight:0};let next;
     if(rating==='mastered')next={...cur,status:'mastered',nextDue:addDaysStr(todayS,14),weight:Math.max(0,(cur.weight||0)-1)};
@@ -428,6 +423,7 @@ function AppInner(){
     else next={...cur,status:'review',nextDue:addDaysStr(todayS,1),weight:(cur.weight||0)+2};
     const done={...memo.done,[todayS]:{...doneToday,[kind]:{...(doneToday[kind]||{}),[p]:rating}}};saveMemo({...memo,pages:{...memo.pages,[p]:next},done});};
   const memorizedCount=Object.keys(memo.pages||{}).length;
+  const memorizedToday=Object.values(memo.pages||{}).filter(x=>x.learned===todayS).length;
   const yestS=addDaysStr(todayS,-1);
   const canFreezeYesterday=!daysRef.current.includes(yestS)&&!(memo.freezes||[]).includes(yestS)&&!(memo.freezes||[]).some(d=>d>=addDaysStr(todayS,-6));
   const freezeYesterday=()=>{if(!canFreezeYesterday)return note('يُسمح بتجميد يوم واحد كل 7 أيام');saveMemo({...memo,freezes:[...(memo.freezes||[]),yestS]});note('تم تجميد أمس، شعلتك محفوظة');};
@@ -436,10 +432,22 @@ function AppInner(){
   const shareKhatma=(k,target)=>{if(!target)return note('انضم لمجتمع أولاً لتشارك الختمة');act(()=>CM.createPost(target.id,null,'أتممت ختمة «'+(k.name||'ختمة')+'» بحمد الله 🤍',authorName),'تمت المشاركة مع مجتمع '+target.name);saveMemo({...memo,shared:[...(memo.shared||[]),k.id]});setShareK(null);};
   const weekFrom=addDaysStr(todayS,-6);
   const weekStats=(()=>{const pg=new Set();Object.entries(readLog).forEach(([d,arr])=>{if(d>=weekFrom)arr.forEach(r=>{for(let i=r.from;i<=r.to;i++)pg.add(i);});});
-    const learned=Object.values(memo.pages||{}).filter(x=>x.learned&&x.learned>=weekFrom).length;
-    const reviews=Object.entries(memo.done||{}).filter(([d])=>d>=weekFrom).reduce((t,[,v])=>t+['near','far'].reduce((u,k)=>u+Object.values((v&&v[k])||{}).filter(Boolean).length,0),0);
-    const weak=Object.values(memo.pages||{}).filter(x=>(x.q??100)<50).length;
-    return {read:pg.size,learned,reviews,weak};})();
+    const lw=Object.values(memo.pages||{}).filter(x=>x.learned&&x.learned>=weekFrom);
+    const avgQ=lw.length?Math.round(lw.reduce((t,x)=>t+(x.q??100),0)/lw.length):0;
+    return {read:pg.size,learned:lw.length,avgQ};})();
+  const renderCalendar=dn=>{const per=Math.max(1,dn||1);const rem=Array.from({length:604},(_,i)=>i+1).filter(p=>!memo.pages[p]);
+    const days=Math.ceil(rem.length/per);const finish=days>0?addDaysStr(todayS,days-1):null;
+    const rows=[];for(let k=0;k<Math.min(days,60);k++){const sl=rem.slice(k*per,(k+1)*per);const dayS=addDaysStr(todayS,k);rows.push({k,dayS,first:sl[0],last:sl[sl.length-1]});}
+    const lbl=d=>new Date(d+'T00:00:00').toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long'});
+    return <View style={{...cardS,marginTop:14}}>
+      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{rem.length===0?'خلصت حفظ القرآن كله':'تخلص الحفظ يوم: '+lbl(finish)}</Text>
+      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>{'متبقي '+rem.length+' صفحة • '+days+' يوم بمعدل '+per+' صفحات'}</Text>
+      {rows.map(r=><View key={r.dayS} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',borderTopWidth:0.5,borderColor:c.gold,paddingVertical:8,marginTop:6}}>
+        <Text style={{color:r.k===0?c.green:c.text,fontWeight:r.k===0?'700':'400',fontSize:13}}>{lbl(r.dayS)+(r.k===0?' • اليوم':'')}</Text>
+        <Text style={{color:c.sub,fontSize:12,textAlign:'left'}}>{'صفحة '+r.first+(r.last!==r.first?' - '+r.last:'')}</Text>
+      </View>)}
+      {days>60&&<Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:6}}>يعرض أول 60 يوم</Text>}
+    </View>;};
   const renderEditor=()=><View style={{...cardS,marginTop:12}}>
     <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{'تسجيل حفظ: '+mEdit.label}</Text>
     <Text style={{color:c.sub,textAlign:'right',marginTop:6,fontSize:12}}>جودة الحفظ من 100</Text>
@@ -453,7 +461,7 @@ function AppInner(){
   const avgQ=list=>{const got=list.filter(p=>memo.pages[p]);if(!got.length)return null;return Math.round(got.reduce((a,p)=>a+qOf(memo.pages[p]),0)/got.length);};
 
   const addMemorized=(f,t)=>{const a2=Math.max(1,Math.min(604,+f||1)),b2=Math.max(1,Math.min(604,+t||1));const lo=Math.min(a2,b2),hi=Math.max(a2,b2);const pages={...memo.pages};for(let p=lo;p<=hi;p++){if(!pages[p])pages[p]={status:'mastered',nextDue:addDaysStr(todayS,7),weight:0,learned:todayS};}
-    saveMemo({...memo,plan:memo.plan||{goal:'maintain',from:lo,to:hi,queue:[],dailyNew:mNew,reviewRecent:mNear,reviewFar:mFar,startDay:todayS},pages,assigned:{}});note('أُضيف المحفوظ للمراجعة');};
+    saveMemo({...memo,plan:memo.plan||{goal:'maintain',from:lo,to:hi,queue:[],dailyNew:mNew,reviewRecent:0,reviewFar:0,startDay:todayS},pages,assigned:{}});note('أُضيف المحفوظ');};
 
   const [showNewGroup,setShowNewGroup]=useState(false);
   const [comTab,setComTab]=useState('search'),[searchMode,setSearchMode]=useState('name');
@@ -672,10 +680,10 @@ function AppInner(){
 
         {/* الحفظ والمراجعة */}
         <View style={{marginTop:22,backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:18}}>
-          <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>الحفظ والمراجعة</Text>
+          <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>الحفظ</Text>
           {memo.plan?<>
             <Text style={{color:c.sub,textAlign:'right',marginTop:8}}>{'محفوظ: '+memorizedCount+' صفحة'}</Text>
-            <Text style={{color:c.sub,textAlign:'right',marginTop:4}}>{'مهام اليوم: '+finishedTasks+' من 3'}</Text>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:4}}>{'حفظت اليوم: '+memorizedToday+' من '+(memo.plan.dailyNew||1)}</Text>
           </>:<Text style={{color:c.sub,textAlign:'right',marginTop:8,lineHeight:22}}>لم تُحدد خطة حفظ بعد</Text>}
           <Pressable onPress={()=>setView('memo')} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>{memo.plan?'افتح الحفظ والمراجعة':'ابدأ الحفظ'}</Text></Pressable>
         </View>
@@ -684,7 +692,7 @@ function AppInner(){
         <View style={{marginTop:22,backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:18}}>
           <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>تقرير هذا الأسبوع</Text>
           <View style={{flexDirection:'row-reverse',flexWrap:'wrap',justifyContent:'space-between',marginTop:12}}>
-            {[[weekStats.read,'صفحة مقروءة'],[weekStats.learned,'صفحة محفوظة'],[weekStats.reviews,'مراجعة منجزة'],[weekStats.weak,'تحتاج تثبيت']].map(([n,l])=><View key={l} style={{width:'48%',backgroundColor:c.bg,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:12,marginBottom:8,alignItems:'center'}}><Text style={{color:c.green,fontSize:22,fontWeight:'700'}}>{n}</Text><Text style={{color:c.sub,fontSize:12,marginTop:2}}>{l}</Text></View>)}
+            {[[weekStats.read,'صفحة مقروءة'],[weekStats.learned,'صفحة محفوظة'],[weekStats.avgQ,'متوسط الجودة']].map(([n,l])=><View key={l} style={{width:'48%',backgroundColor:c.bg,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:12,marginBottom:8,alignItems:'center'}}><Text style={{color:c.green,fontSize:22,fontWeight:'700'}}>{n}</Text><Text style={{color:c.sub,fontSize:12,marginTop:2}}>{l}</Text></View>)}
           </View>
         </View>
 
@@ -1059,7 +1067,7 @@ function AppInner(){
         {mTab==='pages'&&<View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:14}}>
           {Array.from({length:604},(_,i)=>i+1).map(p=>{const got=!!memo.pages[p];const col=got?qColor(qOf(memo.pages[p])):null;return <Pressable key={p} onPress={()=>{setMEdit({key:'p'+p,label:'صفحة '+p,list:[p]});setMQ(String(memo.pages[p]?.q??100));}} style={{width:'14.28%',alignItems:'center',paddingVertical:5}}>
             <View style={{width:30,height:30,borderRadius:15,borderWidth:got?0:1.5,borderColor:'#9AA09A',backgroundColor:got?col:'transparent',alignItems:'center',justifyContent:'center'}}>
-              {got?<Text style={{color:'#FFFFFF',fontSize:10,fontWeight:'700'}}>{qOf(memo.pages[p])}</Text>:<Text style={{color:'#9AA09A',fontSize:11}}>{p}</Text>}
+              {got?<Ionicons name="checkmark" size={16} color="#FFFFFF"/>:<Text style={{color:'#9AA09A',fontSize:11}}>{p}</Text>}
             </View></Pressable>;})}
         </View>}
 
@@ -1079,30 +1087,50 @@ function AppInner(){
 
         <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:24}}>خطتك</Text>
         {!memo.plan&&!mShowPlan&&<Pressable onPress={()=>setMShowPlan(true)} style={{...primaryB,marginTop:10}}><Text style={{color:'#FFFFFF',fontSize:16}}>+ إضافة خطة</Text></Pressable>}
-        {!memo.plan&&mShowPlan&&<View style={{...cardS}}>
-          {[['كم صفحة تحفظ يومياً',mNew,setMNew,0,20],['كم صفحة مراجعة قريبة يومياً',mNear,setMNear,0,50],['كم صفحة مراجعة بعيدة يومياً',mFar,setMFar,0,50]].map(([l,v,set,mn,mx])=><View key={l} style={{...cardS,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',marginTop:8}}>
-            <Text style={{color:c.text,flex:1,textAlign:'right'}}>{l}</Text>
+        {!memo.plan&&mShowPlan&&<View style={cardS}>
+          <View style={{...cardS,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',marginTop:0}}>
+            <Text style={{color:c.text,flex:1,textAlign:'right'}}>كم صفحة تبي تحفظ يومياً</Text>
             <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
-              <Pressable onPress={()=>set(Math.min(mx,v+1))} style={{width:32,height:32,borderRadius:16,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>+</Text></Pressable>
-              <Text style={{color:c.text,fontSize:17,marginHorizontal:10,minWidth:20,textAlign:'center'}}>{v}</Text>
-              <Pressable onPress={()=>set(Math.max(mn,v-1))} style={{width:32,height:32,borderRadius:16,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>−</Text></Pressable>
+              <Pressable onPress={()=>setMNew(Math.min(20,mNew+1))} style={{width:32,height:32,borderRadius:16,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>+</Text></Pressable>
+              <Text style={{color:c.text,fontSize:17,marginHorizontal:10,minWidth:20,textAlign:'center'}}>{mNew}</Text>
+              <Pressable onPress={()=>setMNew(Math.max(1,mNew-1))} style={{width:32,height:32,borderRadius:16,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>−</Text></Pressable>
             </View>
-          </View>)}
-          <Pressable onPress={confirmPlan} style={{...primaryB,marginTop:12}}><Text style={{color:'#FFFFFF',fontSize:16}}>تأكيد الخطة</Text></Pressable>
+          </View>
+          {renderCalendar(mNew)}
+          <Pressable onPress={()=>{saveMemo({...memo,plan:{queue:Array.from({length:604},(_,i)=>i+1),dailyNew:mNew,startDay:todayS},assigned:{}});setMShowPlan(false);note('تم تأكيد الخطة');}} style={{...primaryB,marginTop:12}}><Text style={{color:'#FFFFFF',fontSize:16}}>تأكيد الخطة</Text></Pressable>
         </View>}
 
         {memo.plan&&<>
           <View style={{...cardS,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
-            <Text style={{color:c.text,fontWeight:'700'}}>{'اليوم: '+finishedTasks+' من 3 مهام'}</Text>
+            <Text style={{color:c.text,fontWeight:'700'}}>{'حفظت اليوم: '+memorizedToday+' من '+(memo.plan.dailyNew||1)}</Text>
           </View>
-          {[['new','للحفظ'],['near','للمراجعة القريبة'],['far','للمراجعة البعيدة']].map(([k,title])=>{const list=tasksToday[k]||[];return <View key={k} style={cardS}>
-            <Text style={{color:c.text,fontSize:15,fontWeight:'700',textAlign:'right'}}>{title}</Text>
-            {list.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا توجد صفحات لهذا القسم اليوم</Text>}
-            {list.map(p=>{const dn=k==='new'?!!(doneToday.new&&doneToday.new[p]):!!(doneToday[k]&&doneToday[k][p]);return <Pressable key={p} onPress={()=>{if(!dn)confirmDone(p,k);}} style={{flexDirection:'row-reverse',alignItems:'center',marginTop:12,borderTopWidth:0.5,borderColor:c.gold,paddingTop:10}}>
-              <View style={{width:28,height:28,borderRadius:14,borderWidth:dn?0:1.5,borderColor:'#9AA09A',backgroundColor:dn?c.green:'transparent',alignItems:'center',justifyContent:'center'}}>{dn&&<Ionicons name="checkmark" size={16} color="#FFFFFF"/>}</View>
-              <View style={{flex:1,marginRight:10}}><Text style={{color:c.text,textAlign:'right'}}>{'صفحة '+p+' • '+pageRangeText(p)}</Text><Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:2}}>{dn?'تم':'تم الحفظ'}</Text></View>
-            </Pressable>;})}
-          </View>;})}
+          <View style={cardS}>
+            <Text style={{color:c.text,fontSize:15,fontWeight:'700',textAlign:'right'}}>للحفظ اليوم</Text>
+            {tasksToday.new.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>{memorizedToday>0?'أكملت حفظ اليوم، بارك الله فيك':'لا توجد صفحات للحفظ'}</Text>}
+            {tasksToday.new.map(p=><View key={p} style={{marginTop:12,borderTopWidth:0.5,borderColor:c.gold,paddingTop:10}}>
+              <Pressable onPress={()=>{setMPlanP(p);setMQ('100');}} style={{flexDirection:'row-reverse',alignItems:'center'}}>
+                <View style={{width:28,height:28,borderRadius:14,borderWidth:1.5,borderColor:'#9AA09A',alignItems:'center',justifyContent:'center'}}/>
+                <View style={{flex:1,marginRight:10}}><Text style={{color:c.text,textAlign:'right'}}>{'صفحة '+p+' • '+pageRangeText(p)}</Text><Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:2}}>تم الحفظ، سجّل النسبة</Text></View>
+              </Pressable>
+              {mPlanP===p&&<View style={{marginTop:10}}>
+                <Text style={{color:c.sub,textAlign:'right',fontSize:12}}>نسبة الحفظ من 100</Text>
+                <TextInput value={mQ} onChangeText={setMQ} keyboardType="number-pad" style={inputS}/>
+                <View style={{flexDirection:'row-reverse',marginTop:6}}>
+                  <Pressable onPress={()=>setMPlanP(null)} style={{...ghostB,flex:1,marginLeft:6}}><Text style={{color:c.text}}>إلغاء</Text></Pressable>
+                  <Pressable onPress={()=>{setMemorized([p],mQ);setMPlanP(null);}} style={{...primaryB,flex:1,marginRight:6}}><Text style={{color:'#FFFFFF'}}>تأكيد الحفظ</Text></Pressable>
+                </View>
+              </View>}
+            </View>)}
+          </View>
+          <View style={{...cardS,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+            <Text style={{color:c.text,flex:1,textAlign:'right'}}>كم صفحة تحفظ يومياً</Text>
+            <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+              <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,dailyNew:Math.min(20,(memo.plan.dailyNew||1)+1)}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+</Text></Pressable>
+              <Text style={{color:c.text,marginHorizontal:10,minWidth:16,textAlign:'center'}}>{memo.plan.dailyNew||1}</Text>
+              <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,dailyNew:Math.max(1,(memo.plan.dailyNew||1)-1)}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>−</Text></Pressable>
+            </View>
+          </View>
+          {renderCalendar(memo.plan.dailyNew||1)}
           <Pressable onPress={()=>saveMemo({...memo,plan:null,assigned:{}})} style={{...dangerB,marginTop:14}}><Text style={{color:'#B3261E'}}>إيقاف الخطة</Text></Pressable>
         </>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع إلى الرئيسية</Text></Pressable>

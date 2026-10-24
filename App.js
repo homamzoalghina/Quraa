@@ -331,7 +331,7 @@ function AppInner(){
     const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
   const saveMarks=m=>{setMarks(m);AsyncStorage.setItem('marks',JSON.stringify(m)).catch(()=>{});};
   const go=(p,s)=>{p=Math.max(1,Math.min(604,p));setPage(p);setHl(s||null);setSel(null);setView('m');AsyncStorage.setItem('last',''+p).catch(()=>{});};
-  const onTap=(s,a,m)=>{if(m){if(rngStart&&!(rngStart.s===s&&rngStart.a===a)){setRngEnd({s,a});setSel(null);setHl(null);}else{setHl({s,a});setSel({s,a});}}};
+  const onTap=(s,a,m)=>{if(!m)return;if(rngStart&&!rngEnd&&!(rngStart.s===s&&rngStart.a===a)){setRngEnd({s,a});setSel(null);setHl(null);return;}setRngStart(null);setRngEnd(null);setHl({s,a});setSel({s,a});};
   const addHist=t=>{if(t.length<2)return;const h=[t,...hist.filter(x=>x!==t)].slice(0,12);setHist(h);AsyncStorage.setItem('hist',JSON.stringify(h)).catch(()=>{});};
   const toggleWt=()=>{const v=!wt;setWt(v);AsyncStorage.setItem('wt',v?'1':'0').catch(()=>{});};
   const shotRef=useRef(null),[shot,setShot]=useState(null),[wx,setWx]=useState(false);
@@ -348,7 +348,7 @@ function AppInner(){
   const imgFlow=L=>{if(!L.length)return;const mk=wi=>L.length===1?{o:L[0],tr:wi}:{list:L,tr:wi};
     choose('صورة',[{l:'مع النص',f:()=>{setChoice(null);trChoice('الصورة مع النص',wi=>sendShot(mk(wi),fmtText(L,wi)+'\nقُرّاء'));}},{l:'صورة فقط',f:()=>{setChoice(null);trChoice('الصورة',wi=>sendShot(mk(wi)));}}]);};
   const pageFlow=(p,cap)=>choose('مشاركة الصفحة',[{l:'صورة فقط',f:()=>{setChoice(null);sendShot({p});}},{l:'صورة مع النص',f:()=>{setChoice(null);const tx=PAGES[p-1].filter(l=>l.k==='a').map(l=>l.w.map(w=>w[0]).join(' ')).join('\n');sendShot({p},cap+'\n'+tx);}}]);
-  const closeSheet=()=>{setSel(null);setHl(null);};
+  const closeSheet=()=>{setSel(null);};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
   const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
   const saveRead=()=>{const f=+lgFrom,t=+lgTo;if(!f||!t||f<1||f>604||t<1||t>604){note('أدخل أرقام صفحات صحيحة');return;}const a=Math.min(f,t),b=Math.max(f,t);const k=dstr(new Date());if((readLog[k]||[]).some(r=>a>=r.from&&b<=r.to)){note('هذه الصفحات مسجّلة لليوم مسبقاً');return;}const next={...readLog,[k]:[...(readLog[k]||[]),{from:a,to:b,t:Date.now()}]};setReadLog(next);AsyncStorage.setItem('readlog',JSON.stringify(next)).catch(()=>{});markToday();setLgFrom('');setLgTo('');note('تم تسجيل قراءة اليوم');setView('home');};
@@ -1230,10 +1230,10 @@ function AppInner(){
         <Btn l="نسخ" f={()=>copyFlow(rangeList())}/><Btn l="مشاركة" f={()=>shareFlow(rangeList())}/><Btn l="صورة" f={()=>imgFlow(rangeList())}/><Btn l="إلغاء" f={()=>{setRngStart(null);setRngEnd(null);}}/></View></View>}
     {!!shot&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}>{shot.kh?<KhatmaCard d={shot.kh}/>:shot.p?<PageCard p={shot.p}/>:shot.list?<MultiCard list={shot.list} wi={shot.tr}/>:<ShareCard o={shot.o} wi={shot.tr}/>}</View>}
 
-    <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>{setSel(null);setHl(null);}}>
-      <View style={[L,{flex:1}]}><Pressable style={{flex:1}} onPress={()=>{setSel(null);setHl(null);}}/>
+    <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>{setSel(null);}}>
+      <View style={[L,{flex:1}]}><Pressable style={{flex:1}} onPress={()=>setSel(null)}/>
       {!!o&&<View style={{backgroundColor:c.page,borderTopWidth:2,borderColor:c.gold,maxHeight:'60%',padding:14}}>
-        <Text style={{color:c.sub,textAlign:'right'}}>{CH[o.s-1].n} · آية {o.a}</Text>
+        <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.sub,textAlign:'right'}}>{CH[o.s-1].n} · آية {o.a}</Text><View style={{flexDirection:'row-reverse'}}><Pressable onPress={()=>setSel(null)} hitSlop={10}><Text style={{color:c.green,fontSize:15}}>إغلاق</Text></Pressable><Pressable onPress={()=>{setSel(null);setHl(null);}} hitSlop={10} style={{marginRight:18}}><Text style={{color:c.sub,fontSize:15}}>إزالة التحديد</Text></Pressable></View></View>
         <FlatList data={[0]} keyExtractor={()=>'k'} renderItem={()=><View><Text style={{fontFamily:'Hafs',fontSize:24,color:c.text,textAlign:'right',marginVertical:8}}>{o.t}</Text>
           <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text><Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></View>}/>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>

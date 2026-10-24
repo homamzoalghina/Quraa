@@ -132,7 +132,7 @@ function Pg({p,w,h,sel,onTap,c}){
       <View style={{borderWidth:1,borderColor:c.gold,padding:3,backgroundColor:c.page}}>
         <View style={{borderWidth:1.5,borderColor:c.green,padding:6}}>
         {runs.map((r,i)=>{
-          if(r.t==='a')return <View key={'run'+i}>{r.items.map((l,li)=><AyahLine key={li} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>)}</View>;
+          if(r.t==='a')return <View key={'run'+i}>{r.items.map((l,li)=><AyahLine key={li+'-'+Math.round(fs)+'-'+Math.round(w)+'-'+(fontReady?'qpc':'fallback')} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>)}</View>;
           const l=r.l;
           if(l.k==='s'){const ch=CH[l.n-1];return <View key={i} style={{height:lh,paddingVertical:2}}>
             <View style={{flex:1,borderWidth:2,borderColor:c.gold,borderRadius:14,backgroundColor:c.band,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14}}>
@@ -437,16 +437,15 @@ function AppInner(){
     return {read:pg.size,learned:lw.length,avgQ};})();
   const renderCalendar=dn=>{const per=Math.max(1,dn||1);const rem=Array.from({length:604},(_,i)=>i+1).filter(p=>!memo.pages[p]);
     const days=Math.ceil(rem.length/per);const finish=days>0?addDaysStr(todayS,days-1):null;
-    const rows=[];for(let k=0;k<Math.min(days,60);k++){const sl=rem.slice(k*per,(k+1)*per);const dayS=addDaysStr(todayS,k);rows.push({k,dayS,first:sl[0],last:sl[sl.length-1]});}
+    const rows=[];for(let k=0;k<days;k++){const sl=rem.slice(k*per,(k+1)*per);const dayS=addDaysStr(todayS,k);rows.push({k,dayS,first:sl[0],last:sl[sl.length-1]});}
     const lbl=d=>new Date(d+'T00:00:00').toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long'});
     return <View style={{...cardS,marginTop:14}}>
-      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{rem.length===0?'خلصت حفظ القرآن كله':'تخلص الحفظ يوم: '+lbl(finish)}</Text>
+      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{rem.length===0?'خلصت حفظ القرآن كله':'تنتهي من الحفظ في: '+lbl(finish)}</Text>
       <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>{'متبقي '+rem.length+' صفحة • '+days+' يوم بمعدل '+per+' صفحات'}</Text>
       {rows.map(r=><View key={r.dayS} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',borderTopWidth:0.5,borderColor:c.gold,paddingVertical:8,marginTop:6}}>
         <Text style={{color:r.k===0?c.green:c.text,fontWeight:r.k===0?'700':'400',fontSize:13}}>{lbl(r.dayS)+(r.k===0?' • اليوم':'')}</Text>
         <Text style={{color:c.sub,fontSize:12,textAlign:'left'}}>{'صفحة '+r.first+(r.last!==r.first?' - '+r.last:'')}</Text>
       </View>)}
-      {days>60&&<Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:6}}>يعرض أول 60 يوم</Text>}
     </View>;};
   const renderEditor=()=><View style={{...cardS,marginTop:12}}>
     <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{'تسجيل حفظ: '+mEdit.label}</Text>
@@ -685,7 +684,7 @@ function AppInner(){
             <Text style={{color:c.sub,textAlign:'right',marginTop:8}}>{'محفوظ: '+memorizedCount+' صفحة'}</Text>
             <Text style={{color:c.sub,textAlign:'right',marginTop:4}}>{'حفظت اليوم: '+memorizedToday+' من '+(memo.plan.dailyNew||1)}</Text>
           </>:<Text style={{color:c.sub,textAlign:'right',marginTop:8,lineHeight:22}}>لم تُحدد خطة حفظ بعد</Text>}
-          <Pressable onPress={()=>setView('memo')} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>{memo.plan?'افتح الحفظ والمراجعة':'ابدأ الحفظ'}</Text></Pressable>
+          <Pressable onPress={()=>setView('memo')} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>{memo.plan?'افتح الحفظ':'ابدأ الحفظ'}</Text></Pressable>
         </View>
 
         {/* تقرير الأسبوع */}
@@ -1108,10 +1107,15 @@ function AppInner(){
             <Text style={{color:c.text,fontSize:15,fontWeight:'700',textAlign:'right'}}>للحفظ اليوم</Text>
             {tasksToday.new.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>{memorizedToday>0?'أكملت حفظ اليوم، بارك الله فيك':'لا توجد صفحات للحفظ'}</Text>}
             {tasksToday.new.map(p=><View key={p} style={{marginTop:12,borderTopWidth:0.5,borderColor:c.gold,paddingTop:10}}>
-              <Pressable onPress={()=>{setMPlanP(p);setMQ('100');}} style={{flexDirection:'row-reverse',alignItems:'center'}}>
-                <View style={{width:28,height:28,borderRadius:14,borderWidth:1.5,borderColor:'#9AA09A',alignItems:'center',justifyContent:'center'}}/>
-                <View style={{flex:1,marginRight:10}}><Text style={{color:c.text,textAlign:'right'}}>{'صفحة '+p+' • '+pageRangeText(p)}</Text><Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:2}}>تم الحفظ، سجّل النسبة</Text></View>
-              </Pressable>
+              <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+                <Pressable onPress={()=>{setMPlanP(p);setMQ('100');}} hitSlop={8} style={{width:36,height:36,alignItems:'center',justifyContent:'center'}}>
+                  <View style={{width:28,height:28,borderRadius:14,borderWidth:1.5,borderColor:'#9AA09A',alignItems:'center',justifyContent:'center'}}/>
+                </Pressable>
+                <Pressable onPress={()=>go(p)} style={{flex:1,marginRight:6}}>
+                  <Text style={{color:c.text,textAlign:'right'}}>{'صفحة '+p+' • '+pageRangeText(p)}</Text>
+                  <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:2}}>اضغط للانتقال إلى الصفحة، والدائرة لتسجيل الحفظ</Text>
+                </Pressable>
+              </View>
               {mPlanP===p&&<View style={{marginTop:10}}>
                 <Text style={{color:c.sub,textAlign:'right',fontSize:12}}>نسبة الحفظ من 100</Text>
                 <TextInput value={mQ} onChangeText={setMQ} keyboardType="number-pad" style={inputS}/>

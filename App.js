@@ -70,7 +70,7 @@ function AyahLine({l,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
   const em=l.em||15.3;
   const size=Math.min(aw/em*0.98,aw/13);
   return <View style={{height:lh,width:aw,alignItems:'center',justifyContent:'center'}}>
-    <Text numberOfLines={1} style={{width:aw,fontFamily:fam,fontSize:size,lineHeight:Math.round(lh*0.95),includeFontPadding:false,color:c.text,writingDirection:'rtl',textAlign:'center'}}>
+    <Text numberOfLines={1} style={{width:aw,fontFamily:fam,fontSize:size,lineHeight:Math.round(size*1.9),includeFontPadding:false,color:c.text,writingDirection:'rtl',textAlign:'center'}}>
       {l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
         return <Text key={j} onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{(glyphMode?(g||t):t)+(j<l.w.length-1?' ':'')}</Text>;})}
     </Text>
@@ -1120,9 +1120,9 @@ function AppInner(){
           <View style={{...cardS,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
             <Text style={{color:c.text,flex:1,textAlign:'right'}}>كم صفحة تحفظ يومياً</Text>
             <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
-              <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,dailyNew:Math.min(20,(memo.plan.dailyNew||1)+1)}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+</Text></Pressable>
+              <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,dailyNew:Math.min(20,(memo.plan.dailyNew||1)+1)},assigned:{}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+</Text></Pressable>
               <Text style={{color:c.text,marginHorizontal:10,minWidth:16,textAlign:'center'}}>{memo.plan.dailyNew||1}</Text>
-              <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,dailyNew:Math.max(1,(memo.plan.dailyNew||1)-1)}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>−</Text></Pressable>
+              <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,dailyNew:Math.max(1,(memo.plan.dailyNew||1)-1)},assigned:{}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>−</Text></Pressable>
             </View>
           </View>
           {renderCalendar(memo.plan.dailyNew||1)}

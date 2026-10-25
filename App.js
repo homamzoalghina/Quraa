@@ -64,17 +64,17 @@ function Line({l,fs,lh,sel,onTap,c,aw,p,fontFamily,glyphMode}){
     </View></View>;}
 
 function AyahLine({l,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
-  // One ayah line = one row. The whole mushaf shares one letter size (aw/15.3). Long lines are justified
-  // by spreading the words across the frame; short lines keep their natural spacing and stay centred.
+  // Each line is drawn once as ONE text run. Its size comes from the precomputed width (l.em),
+  // so nothing is measured at run time, words never overlap, and a line never wraps.
   const fam=fontFamily||'Hafs';
   const em=l.em||15.3;
-  const fsEff=(aw/15.3)*Math.min(1,15.3/em);
-  const justify=em>=12.5;
-  const gap=fsEff*0.14;
-  const words=l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-    return <Text key={j} numberOfLines={1} onPress={m?()=>onTap(s,a,true):undefined}
-      style={{fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),includeFontPadding:false,writingDirection:'rtl',color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined,marginHorizontal:justify?0:gap/2}}>{glyphMode?(g||t):t}</Text>;});
-  return <View style={{height:lh,width:aw,flexDirection:'row-reverse',alignItems:'center',justifyContent:justify?'space-between':'center'}}>{words}</View>;}
+  const size=Math.min(aw/em*0.98,aw/13);
+  return <View style={{height:lh,width:aw,alignItems:'center',justifyContent:'center'}}>
+    <Text numberOfLines={1} style={{width:aw,fontFamily:fam,fontSize:size,lineHeight:Math.round(lh*0.95),includeFontPadding:false,color:c.text,writingDirection:'rtl',textAlign:'center'}}>
+      {l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
+        return <Text key={j} onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{(glyphMode?(g||t):t)+(j<l.w.length-1?' ':'')}</Text>;})}
+    </Text>
+  </View>;}
 
 function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
   // All ayah lines of a page run go into one Text, one line per row (line breaks are explicit).
@@ -429,7 +429,7 @@ function AppInner(){
   const renderCalendar=dn=>{const per=Math.max(1,dn||1);const rem=Array.from({length:604},(_,i)=>i+1).filter(p=>!memo.pages[p]);
     const days=Math.ceil(rem.length/per);const finish=days>0?addDaysStr(todayS,days-1):null;
     const rows=[];for(let k=0;k<days;k++){const sl=rem.slice(k*per,(k+1)*per);const dayS=addDaysStr(todayS,k);rows.push({k,dayS,first:sl[0],last:sl[sl.length-1]});}
-    const lbl=d=>new Date(d+'T00:00:00').toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long'});
+    const lbl=d=>new Date(d+'T00:00:00').toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     return <View style={{...cardS,marginTop:14}}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{rem.length===0?'خلصت حفظ القرآن كله':'تنتهي من الحفظ في: '+lbl(finish)}</Text>
       <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>{'متبقي '+rem.length+' صفحة • '+days+' يوم بمعدل '+per+' صفحات'}</Text>

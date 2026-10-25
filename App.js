@@ -64,26 +64,17 @@ function Line({l,fs,lh,sel,onTap,c,aw,p,fontFamily,glyphMode}){
     </View></View>;}
 
 function AyahLine({l,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
-  // One ayah line = one row of fixed height. Measured, then its font is sized so the line fits the frame
-  // (no wrap, nothing cut). Lines are stacked one after another in the page.
-  const [nw,setNw]=useState(0);
+  // One ayah line = one row. The whole mushaf shares one letter size (aw/15.3). Long lines are justified
+  // by spreading the words across the frame; short lines keep their natural spacing and stay centred.
   const fam=fontFamily||'Hafs';
-  const fsEff=nw>0?fs*Math.min((aw*0.97)/nw,1.25):fs;
-  const tw=nw>0?Math.min(aw,nw*(fsEff/fs)*1.02):undefined;
-  const kids=[];
-  l.w.forEach(([t,s,a,g],j)=>{
-    if(j>0)kids.push(' ');
-    const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-    kids.push(<Text key={j} onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{glyphMode?(g||t):t}</Text>);
-  });
-  const measureKids=[];
-  l.w.forEach(([t,s,a,g],j)=>{if(j>0)measureKids.push(' ');measureKids.push(<Text key={j}>{glyphMode?(g||t):t}</Text>);});
-  return <View style={{height:lh,width:aw,alignItems:'center',justifyContent:'center'}}>
-    <View pointerEvents="none" style={{position:'absolute',left:0,top:0,width:5000,opacity:0,flexDirection:'row'}}>
-      <Text onLayout={e=>{const w=e.nativeEvent.layout.width;if(Math.abs(w-nw)>0.5)setNw(w);}} style={{fontFamily:fam,fontSize:fs,writingDirection:'rtl',includeFontPadding:false,paddingVertical:0,paddingHorizontal:0}}>{measureKids}</Text>
-    </View>
-    <Text numberOfLines={1} ellipsizeMode="clip" adjustsFontSizeToFit minimumFontScale={0.7} style={{width:aw,opacity:nw>0?1:0,fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{kids}</Text>
-  </View>;}
+  const em=l.em||15.3;
+  const fsEff=(aw/15.3)*Math.min(1,15.3/em);
+  const justify=em>=12.5;
+  const gap=fsEff*0.14;
+  const words=l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
+    return <Text key={j} numberOfLines={1} onPress={m?()=>onTap(s,a,true):undefined}
+      style={{fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),includeFontPadding:false,writingDirection:'rtl',color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined,marginHorizontal:justify?0:gap/2}}>{glyphMode?(g||t):t}</Text>;});
+  return <View style={{height:lh,width:aw,flexDirection:'row-reverse',alignItems:'center',justifyContent:justify?'space-between':'center'}}>{words}</View>;}
 
 function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
   // All ayah lines of a page run go into one Text, one line per row (line breaks are explicit).

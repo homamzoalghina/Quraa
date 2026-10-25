@@ -82,7 +82,7 @@ function AyahLine({l,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
     <View pointerEvents="none" style={{position:'absolute',left:0,top:0,width:5000,opacity:0,flexDirection:'row'}}>
       <Text onLayout={e=>{const w=e.nativeEvent.layout.width;if(Math.abs(w-nw)>0.5)setNw(w);}} style={{fontFamily:fam,fontSize:fs,writingDirection:'rtl',includeFontPadding:false,paddingVertical:0,paddingHorizontal:0}}>{measureKids}</Text>
     </View>
-    <Text style={{width:tw,opacity:nw>0?1:0,fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{kids}</Text>
+    <Text numberOfLines={1} ellipsizeMode="clip" adjustsFontSizeToFit minimumFontScale={0.7} style={{width:aw,opacity:nw>0?1:0,fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{kids}</Text>
   </View>;}
 
 function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){

@@ -68,7 +68,7 @@ function AyahLine({l,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
   // so nothing is measured at run time, words never overlap, and a line never wraps.
   const fam=fontFamily||'Hafs';
   const em=l.em||15.3;
-  const size=Math.min(aw/em*0.98,aw/13);
+  const size=Math.min(aw/15.3,aw/em*0.98);
   return <View style={{height:lh,width:aw,alignItems:'center',justifyContent:'center'}}>
     <Text numberOfLines={1} style={{width:aw,fontFamily:fam,fontSize:size,lineHeight:Math.round(size*1.9),includeFontPadding:false,color:c.text,writingDirection:'rtl',textAlign:'center'}}>
       {l.w.map(([t,s,a,g],j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
@@ -236,11 +236,13 @@ const slotOn=(sch,wd,key)=>((sch||{})[wd]||{})[key]!==false;
 const lastReadPageOf=(k,readLog)=>{let best=null;Object.entries(readLog).forEach(([day,arr])=>{if(day<k.start)return;arr.forEach(r=>{if(day===k.start&&k.createdAt&&(!r.t||r.t<k.createdAt))return;const t=r.t||0;if(!best||t>best.t)best={t,page:r.to};});});return best?best.page:null;};
 const lastReadAny=readLog=>{let best=null;Object.entries(readLog).forEach(([day,arr])=>arr.forEach(r=>{const t=r.t||0;if(!best||t>best.t)best={t,page:r.to};}));return best?best.page:null;};
 const totalPagesRead=readLog=>{const set=new Set();Object.values(readLog).forEach(arr=>arr.forEach(r=>{for(let i=r.from;i<=r.to;i++)set.add(i);}));return set.size;};
+const isOffDay=(src,day)=>{if(!src)return false;const w=new Date(day+'T00:00:00').getDay();return (src.offDays||[]).includes(w)||(src.offDates||[]).includes(day);};
+const WD_NAMES=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 const addDaysStr=(day,n)=>{const d=new Date(day+'T00:00:00');d.setDate(d.getDate()+n);return dstr(d);};
 const qOf=v=>(v&&typeof v.q==='number')?v.q:100;
 const qColor=q=>q>=75?'#1F7A4D':q>=50?'#E0B53A':q>=25?'#E27A2E':'#B3261E';
 const memoPool=(memo,today)=>{const pages=memo.pages||{};const plan=memo.plan||{};
-  const newPages=(plan.queue||[]).filter(p=>!pages[p]).slice(0,plan.dailyNew||1);
+  const newPages=isOffDay(plan,today)?[]:(plan.queue||[]).filter(p=>!pages[p]).slice(0,plan.dailyNew||1);
   return {new:newPages,near:[],far:[]};};
 const khatmaStats=(k,readLog,today)=>{
   const done=Math.min(604,khatmaDoneSet(k,readLog).size);const remaining=604-done;
@@ -341,8 +343,8 @@ function AppInner(){
   const pageFlow=(p,cap)=>choose('مشاركة الصفحة',[{l:'صورة فقط',f:()=>{setChoice(null);sendShot({p});}},{l:'صورة مع النص',f:()=>{setChoice(null);const tx=PAGES[p-1].filter(l=>l.k==='a').map(l=>l.w.map(w=>w[0]).join(' ')).join('\n');sendShot({p},cap+'\n'+tx);}}]);
   const closeSheet=()=>{setSel(null);};
   const note=m=>{setToast(m);setTimeout(()=>setToast(''),1600);};
-  const markToday=()=>{const t=dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
-  const saveRead=()=>{const f=+lgFrom,t=+lgTo;if(!f||!t||f<1||f>604||t<1||t>604){note('أدخل أرقام صفحات صحيحة');return;}const a=Math.min(f,t),b=Math.max(f,t);const k=dstr(new Date());if((readLog[k]||[]).some(r=>a>=r.from&&b<=r.to)){note('هذه الصفحات مسجّلة لليوم مسبقاً');return;}const next={...readLog,[k]:[...(readLog[k]||[]),{from:a,to:b,t:Date.now()}]};setReadLog(next);AsyncStorage.setItem('readlog',JSON.stringify(next)).catch(()=>{});markToday();setLgFrom('');setLgTo('');note('تم تسجيل قراءة اليوم');setView('home');};
+  const markToday=(day)=>{const t=day||dstr(new Date());if(daysRef.current.includes(t))return;daysRef.current=[...daysRef.current,t];setDays(daysRef.current);AsyncStorage.setItem('days',JSON.stringify(daysRef.current)).catch(()=>{});};
+  const saveRead=()=>{const f=+lgFrom,t=+lgTo;if(!f||!t||f<1||f>604||t<1||t>604){note('أدخل أرقام صفحات صحيحة');return;}const a=Math.min(f,t),b=Math.max(f,t);const k=(lgDate||dstr(new Date())).trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||isNaN(new Date(k+'T00:00:00'))||k>dstr(new Date())){note('اكتب تاريخ صحيح لا يكون بعد اليوم');return;}if((readLog[k]||[]).some(r=>a>=r.from&&b<=r.to)){note('هذه الصفحات مسجّلة لليوم مسبقاً');return;}const next={...readLog,[k]:[...(readLog[k]||[]),{from:a,to:b,t:Date.now()}]};setReadLog(next);AsyncStorage.setItem('readlog',JSON.stringify(next)).catch(()=>{});markToday(k);setLgFrom('');setLgTo('');setLgDate(null);note('تم حفظ القراءة');setView('home');};
   const saveKhatmas=next=>{setKhatmas(next);AsyncStorage.setItem('khatmas',JSON.stringify(next)).catch(()=>{});};
   const startKhatma=v=>{if(v)setView('khatma');};
   const resetKForm=()=>{setKName('');setKDetail(false);setKDays(30);setKCustom('');setKPray({fajr:'before',dhuhr:'before',asr:'before',maghrib:'before',isha:'before'});setKSched({});};
@@ -380,6 +382,9 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
+  const [lgDate,setLgDate]=useState(null);
+  const [mOff,setMOff]=useState({offDays:[],offDates:[]});
+  const [offInput,setOffInput]=useState('');
   const [memoPgOpen,setMemoPgOpen]=useState(false),[memoPgQ,setMemoPgQ]=useState('100');
   const [memo,setMemo]=useState({plan:null,pages:{},done:{},assigned:{}});
   const [mPlanP,setMPlanP]=useState(null);
@@ -426,16 +431,32 @@ function AppInner(){
     const lw=Object.values(memo.pages||{}).filter(x=>x.learned&&x.learned>=weekFrom);
     const avgQ=lw.length?Math.round(lw.reduce((t,x)=>t+(x.q??100),0)/lw.length):0;
     return {read:pg.size,learned:lw.length,avgQ};})();
-  const renderCalendar=dn=>{const per=Math.max(1,dn||1);const rem=Array.from({length:604},(_,i)=>i+1).filter(p=>!memo.pages[p]);
-    const days=Math.ceil(rem.length/per);const finish=days>0?addDaysStr(todayS,days-1):null;
-    const rows=[];for(let k=0;k<days;k++){const sl=rem.slice(k*per,(k+1)*per);const dayS=addDaysStr(todayS,k);rows.push({k,dayS,first:sl[0],last:sl[sl.length-1]});}
+  const renderCalendar=(dn,src)=>{const per=Math.max(1,dn||1);const rem=Array.from({length:604},(_,i)=>i+1).filter(p=>!memo.pages[p]);
+    const rows=[];let cur=todayS,idx=0,guard=0;
+    while(idx<rem.length&&guard<4000){if(!isOffDay(src,cur)){const sl=rem.slice(idx,idx+per);rows.push({k:rows.length,dayS:cur,first:sl[0],last:sl[sl.length-1]});idx+=per;}cur=addDaysStr(cur,1);guard++;}
+    const finish=rows.length?rows[rows.length-1].dayS:null;
     const lbl=d=>new Date(d+'T00:00:00').toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     return <View style={{...cardS,marginTop:14}}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{rem.length===0?'خلصت حفظ القرآن كله':'تنتهي من الحفظ في: '+lbl(finish)}</Text>
-      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>{'متبقي '+rem.length+' صفحة • '+days+' يوم بمعدل '+per+' صفحات'}</Text>
+      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>{'متبقي '+rem.length+' صفحة • '+rows.length+' يوم حفظ بمعدل '+per+' صفحات'}</Text>
       {rows.map(r=><View key={r.dayS} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',borderTopWidth:0.5,borderColor:c.gold,paddingVertical:8,marginTop:6}}>
         <Text style={{color:r.k===0?c.green:c.text,fontWeight:r.k===0?'700':'400',fontSize:13}}>{lbl(r.dayS)+(r.k===0?' • اليوم':'')}</Text>
         <Text style={{color:c.sub,fontSize:12,textAlign:'left'}}>{'صفحة '+r.first+(r.last!==r.first?' - '+r.last:'')}</Text>
+      </View>)}
+    </View>;};
+  const renderOffEditor=(src,setSrc)=>{const offDays=src.offDays||[],offDates=src.offDates||[];
+    const addDate=()=>{const v=offInput.trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||isNaN(new Date(v+'T00:00:00')))return note('اكتب التاريخ بهذا الشكل: 2026-12-31');if(offDates.includes(v))return;setSrc({offDays,offDates:[...offDates,v].sort()});setOffInput('');};
+    return <View style={{...cardS,marginTop:14}}>
+      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>أيام بدون حفظ</Text>
+      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>اختر أيام الأسبوع، أو أضف تواريخ محددة، وما تنحسب ضمن الخطة</Text>
+      <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:10}}>{WD_NAMES.map((n,w)=>{const on=offDays.includes(w);return <Pressable key={w} onPress={()=>setSrc({offDays:on?offDays.filter(x=>x!==w):[...offDays,w].sort(),offDates})} style={chipS(on)}><Text style={{color:on?'#FFFFFF':c.text,fontSize:12}}>{n}</Text></Pressable>;})}</View>
+      <View style={{flexDirection:'row-reverse',marginTop:12,alignItems:'center'}}>
+        <TextInput value={offInput} onChangeText={setOffInput} placeholder="2026-12-31" placeholderTextColor={c.sub} style={{...inputS,flex:1,marginTop:0}}/>
+        <Pressable onPress={addDate} style={{marginRight:8,backgroundColor:'#1F4D36',borderRadius:14,paddingHorizontal:14,paddingVertical:11}}><Text style={{color:'#FFFFFF'}}>أضف</Text></Pressable>
+      </View>
+      {offDates.map(d=><View key={d} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',marginTop:8}}>
+        <Text style={{color:c.text}}>{d}</Text>
+        <Pressable onPress={()=>setSrc({offDays,offDates:offDates.filter(x=>x!==d)})}><Text style={{color:'#B3261E'}}>حذف</Text></Pressable>
       </View>)}
     </View>;};
   const renderEditor=()=><View style={{...cardS,marginTop:12}}>
@@ -1086,8 +1107,9 @@ function AppInner(){
               <Pressable onPress={()=>setMNew(Math.max(1,mNew-1))} style={{width:32,height:32,borderRadius:16,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>−</Text></Pressable>
             </View>
           </View>
-          {renderCalendar(mNew)}
-          <Pressable onPress={()=>{saveMemo({...memo,plan:{queue:Array.from({length:604},(_,i)=>i+1),dailyNew:mNew,startDay:todayS},assigned:{}});setMShowPlan(false);note('تم تأكيد الخطة');}} style={{...primaryB,marginTop:12}}><Text style={{color:'#FFFFFF',fontSize:16}}>تأكيد الخطة</Text></Pressable>
+          {renderOffEditor(mOff,setMOff)}
+          {renderCalendar(mNew,mOff)}
+          <Pressable onPress={()=>{saveMemo({...memo,plan:{offDays:mOff.offDays,offDates:mOff.offDates,queue:Array.from({length:604},(_,i)=>i+1),dailyNew:mNew,startDay:todayS},assigned:{}});setMShowPlan(false);note('تم تأكيد الخطة');}} style={{...primaryB,marginTop:12}}><Text style={{color:'#FFFFFF',fontSize:16}}>تأكيد الخطة</Text></Pressable>
         </View>}
 
         {memo.plan&&<>
@@ -1125,14 +1147,16 @@ function AppInner(){
               <Pressable onPress={()=>saveMemo({...memo,plan:{...memo.plan,dailyNew:Math.max(1,(memo.plan.dailyNew||1)-1)},assigned:{}})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>−</Text></Pressable>
             </View>
           </View>
-          {renderCalendar(memo.plan.dailyNew||1)}
+          {renderOffEditor(memo.plan,(x)=>saveMemo({...memo,plan:{...memo.plan,...x},assigned:{}}))}
+          {renderCalendar(memo.plan.dailyNew||1,memo.plan)}
           <Pressable onPress={()=>saveMemo({...memo,plan:null,assigned:{}})} style={{...dangerB,marginTop:14}}><Text style={{color:'#B3261E'}}>إيقاف الخطة</Text></Pressable>
         </>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع إلى الرئيسية</Text></Pressable>
       </ScrollView>}
       {view==='log'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
         <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>سجّل قراءة اليوم</Text>
-        <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>اكتب الصفحات اللي قرأتها اليوم</Text>
+        <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>اختر اليوم واكتب الصفحات اللي قرأتها</Text>
+        <View style={{marginTop:12}}><Text style={{color:c.sub,textAlign:'right',fontSize:12,marginBottom:6}}>التاريخ (مثال: 2026-10-20)</Text><TextInput value={lgDate||dstr(new Date())} onChangeText={setLgDate} placeholder="YYYY-MM-DD" placeholderTextColor={c.sub} style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,color:c.text,textAlign:'center'}}/></View>
         <View style={{flexDirection:'row-reverse',marginTop:18}}>
           <TextInput value={lgFrom} onChangeText={setLgFrom} keyboardType="number-pad" placeholder="من صفحة" placeholderTextColor={c.sub} style={{flex:1,marginLeft:8,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,color:c.text,textAlign:'center'}}/>
           <TextInput value={lgTo} onChangeText={setLgTo} keyboardType="number-pad" placeholder="إلى صفحة" placeholderTextColor={c.sub} style={{flex:1,marginRight:8,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,color:c.text,textAlign:'center'}}/>

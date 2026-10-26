@@ -133,7 +133,7 @@ function Pg({p,w,h,sel,onTap,c}){
               <Text numberOfLines={1} style={ch.h?{fontFamily:'SurahHdr',fontSize:lh*0.5,lineHeight:Math.round(lh*0.75),color:'#F3DC8A',includeFontPadding:false}:{fontFamily:'Hafs',fontSize:lh*0.42,lineHeight:Math.round(lh*0.75),color:'#F3DC8A',includeFontPadding:false}}>{ch.h||('سورة '+SN(l.n))}</Text>
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
-            <Text numberOfLines={1} style={{textAlign:'center',fontFamily:fontOf(1),fontSize:fs,lineHeight:Math.round(fs*1.9),includeFontPadding:false,color:c.text,writingDirection:'rtl'}}>{fontOf(1)==='Hafs'?META.bas:BASMALA_GLYPHS}</Text></View>;
+            <Text numberOfLines={1} style={{textAlign:'center',fontFamily:fontOf(1),fontSize:fs*1.35,lineHeight:Math.round(fs*2.4),includeFontPadding:false,color:c.text,writingDirection:'rtl'}}>{fontOf(1)==='Hafs'?META.bas:BASMALA_GLYPHS}</Text></View>;
           return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)+'-'+(fontReady?'qpc':'fallback')} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} p={p} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>;})}
         </View>
       </View>
@@ -446,21 +446,13 @@ function AppInner(){
         <Text style={{color:c.sub,fontSize:12,textAlign:'left'}}>{'صفحة '+r.first+(r.last!==r.first?' - '+r.last:'')}</Text>
       </View>)}
     </View>;};
-  const renderOffEditor=(src,setSrc)=>{const offDays=src.offDays||[],offDates=src.offDates||[];
-    const addDate=()=>{const v=offInput.trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||isNaN(new Date(v+'T00:00:00')))return note('اكتب التاريخ بهذا الشكل: 2026-12-31');if(offDates.includes(v))return;setSrc({offDays,offDates:[...offDates,v].sort()});setOffInput('');};
+  const renderOffEditor=(src,setSrc)=>{const offDays=src.offDays||[];
     return <View style={{...cardS,marginTop:14}}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>أيام بدون حفظ</Text>
-      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>اختر أيام الأسبوع، أو أضف تواريخ محددة، وما تنحسب ضمن الخطة</Text>
-      <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:10}}>{WD_NAMES.map((n,w)=>{const on=offDays.includes(w);return <Pressable key={w} onPress={()=>setSrc({offDays:on?offDays.filter(x=>x!==w):[...offDays,w].sort(),offDates})} style={chipS(on)}><Text style={{color:on?'#FFFFFF':c.text,fontSize:12}}>{n}</Text></Pressable>;})}</View>
-      <View style={{flexDirection:'row-reverse',marginTop:12,alignItems:'center'}}>
-        <TextInput value={offInput} onChangeText={setOffInput} placeholder="2026-12-31" placeholderTextColor={c.sub} style={{...inputS,flex:1,marginTop:0}}/>
-        <Pressable onPress={addDate} style={{marginRight:8,backgroundColor:'#1F4D36',borderRadius:14,paddingHorizontal:14,paddingVertical:11}}><Text style={{color:'#FFFFFF'}}>أضف</Text></Pressable>
-      </View>
-      {offDates.map(d=><View key={d} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',marginTop:8}}>
-        <Text style={{color:c.text}}>{d}</Text>
-        <Pressable onPress={()=>setSrc({offDays,offDates:offDates.filter(x=>x!==d)})}><Text style={{color:'#B3261E'}}>حذف</Text></Pressable>
-      </View>)}
+      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>اختر أيام الأسبوع اللي ما تنحسب فيها خطة الحفظ</Text>
+      <View style={{flexDirection:'row-reverse',flexWrap:'wrap',justifyContent:'space-between',marginTop:12}}>{WD_NAMES.map((n,w)=>{const on=offDays.includes(w);return <Pressable key={w} onPress={()=>setSrc({...src,offDays:on?offDays.filter(x=>x!==w):[...offDays,w].sort()})} style={{width:'23%',marginBottom:8,paddingVertical:10,borderRadius:14,borderWidth:1.5,borderColor:c.gold,backgroundColor:on?'#1F4D36':'transparent',alignItems:'center',justifyContent:'center'}}><Text style={{color:on?'#FFFFFF':c.text,fontSize:12}}>{n}</Text></Pressable>;})}</View>
     </View>;};
+
   const renderEditor=()=><View style={{...cardS,marginTop:12}}>
     <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{'تسجيل حفظ: '+mEdit.label}</Text>
     <Text style={{color:c.sub,textAlign:'right',marginTop:6,fontSize:12}}>جودة الحفظ من 100</Text>

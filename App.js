@@ -390,6 +390,7 @@ function AppInner(){
   const [goal,setGoal]=useState(5);
   useEffect(()=>{AsyncStorage.getItem('khatmas').then(v=>{if(v)setKhatmas(JSON.parse(v));}).catch(()=>{});AsyncStorage.getItem('readlog').then(v=>{if(v)setReadLog(JSON.parse(v));}).catch(()=>{});AsyncStorage.getItem('recCount').then(v=>{if(v)setRecCount(+v||0);}).catch(()=>{});AsyncStorage.getItem('goal').then(v=>{if(v)setGoal(+v||5);}).catch(()=>{});},[]);
   useEffect(()=>{if(!user){setMember(null);return;}getMembership().then(setMember).catch(()=>{});},[user]);
+  const [hl,setHl]=useState(null),[wt,setWt]=useState(false),[hist,setHist]=useState([]),[minT,setMinT]=useState(false),[chrome,setChrome]=useState(true),[ph,setPh]=useState(height-300),[pw,setPw]=useState(width),[days,setDays]=useState([]),[now,setNow]=useState(Date.now());
   const [synced,setSynced]=useState(false);
   useEffect(()=>{if(!kh)return;if(khatmaStats(kh,readLog,dstr(new Date())).done>=604){saveKhatmas(khatmas.map(k=>k.id===kh.id?{...k,status:'done',endDay:dstr(new Date())}:k));note('مبروك! أتممت الختمة');}},[readLog,khatmas]);
   // عند تسجيل الدخول: نجيب بيانات السحابة وندمجها مع الجهاز
@@ -420,7 +421,6 @@ function AppInner(){
   },[user,synced,days,readLog,marks,page,goal,khatmas,recCount]);
   useEffect(()=>{getCurrentUser().then(setUser);return onAuthChange(setUser);},[]);
   const [menu,setMenu]=useState(false),[fab,setFab]=useState(false),[pick,setPick]=useState(null),[pin,setPin]=useState('');
-  const [hl,setHl]=useState(null),[wt,setWt]=useState(false),[hist,setHist]=useState([]),[minT,setMinT]=useState(false),[chrome,setChrome]=useState(true),[ph,setPh]=useState(height-300),[pw,setPw]=useState(width),[days,setDays]=useState([]),[now,setNow]=useState(Date.now());
   const api=useRef({}),idle=useRef(null),daysRef=useRef([]),tp=useRef({});
   const poke=()=>setChrome(true);
   useEffect(()=>{poke();const t=setTimeout(()=>setMinT(true),1500);return()=>{clearTimeout(idle.current);clearTimeout(t);};},[]);

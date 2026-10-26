@@ -118,7 +118,7 @@ function Pg({p,w,h,sel,onTap,c}){
     return ()=>{active=false;};
   },[p]);
   const lh0=(h-78)/15,tight=lh0<26;
-  const maxE=MAXE[p-1]||22;const fitFs=(w-80)*0.95/maxE;const fs=tight?Math.min(fitFs,30):Math.max(12,Math.min(fitFs,lh0/1.5,34)),lh=tight?fs*2:Math.min(lh0,fs*2.4);
+  const gMaxE=Math.max(...MAXE.filter(Boolean))||22;const fitFs=(w-80)*0.95/gMaxE;const fs=tight?Math.min(fitFs,30):Math.max(12,Math.min(fitFs,lh0/1.5,34)),lh=tight?fs*2:lh0;
   const sm=Math.max(10,fs*0.55);
   const runs=[];PAGES[p-1].forEach((l,i)=>{if(l.k==='a'){const last=runs[runs.length-1];if(last&&last.t==='a')last.items.push(l);else runs.push({t:'a',items:[l]});}else runs.push({t:l.k,l});});
   const body=<View>
@@ -387,6 +387,7 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
+  const [calOpen,setCalOpen]=useState(false);
   const pickCommAvatar=async()=>{try{const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.6});if(r.canceled||!r.assets||!r.assets[0])return;const target=selC;const u=await CM.uploadCommunityAvatar(target.id,r.assets[0].uri);setSelC(x=>x&&x.id===target.id?{...x,avatar_url:u}:x);note('تم تحديث صورة المجتمع');setTimeout(loadCom,700);}catch(e){note('تعذر رفع الصورة: '+(e.message||e));}};
   const [lgDate,setLgDate]=useState(null);
   const [mOff,setMOff]=useState({offDays:[],offDates:[]});
@@ -443,9 +444,12 @@ function AppInner(){
     const finish=rows.length?rows[rows.length-1].dayS:null;
     const lbl=d=>new Date(d+'T00:00:00').toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     return <View style={{...cardS,marginTop:14}}>
-      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{rem.length===0?'خلصت حفظ القرآن كله':'تنتهي من الحفظ في: '+lbl(finish)}</Text>
-      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>{'متبقي '+rem.length+' صفحة • '+rows.length+' يوم حفظ بمعدل '+per+' صفحات'}</Text>
-      {rows.map(r=><View key={r.dayS} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',borderTopWidth:0.5,borderColor:c.gold,paddingVertical:8,marginTop:6}}>
+      <Pressable onPress={()=>setCalOpen(!calOpen)}>
+        <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{rem.length===0?'خلصت حفظ القرآن كله':'تنتهي من الحفظ في: '+lbl(finish)}</Text>
+        <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>{'متبقي '+rem.length+' صفحة • '+rows.length+' يوم حفظ بمعدل '+per+' صفحات'}</Text>
+        <Text style={{color:c.green,textAlign:'right',fontSize:12,marginTop:6,fontWeight:'700'}}>{calOpen?'إخفاء الخطة':'عرض الخطة كاملة'}</Text>
+      </Pressable>
+      {calOpen&&rows.map(r=><View key={r.dayS} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',borderTopWidth:0.5,borderColor:c.gold,paddingVertical:8,marginTop:6}}>
         <Text style={{color:r.k===0?c.green:c.text,fontWeight:r.k===0?'700':'400',fontSize:13}}>{lbl(r.dayS)+(r.k===0?' • اليوم':'')}</Text>
         <Text style={{color:c.sub,fontSize:12,textAlign:'left'}}>{'صفحة '+r.first+(r.last!==r.first?' - '+r.last:'')}</Text>
       </View>)}
@@ -453,7 +457,7 @@ function AppInner(){
   const renderOffEditor=(src,setSrc)=>{const offDays=src.offDays||[];
     return <View style={{...cardS,marginTop:14}}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>أيام بدون حفظ</Text>
-      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>اختر أيام الأسبوع اللي ما تنحسب فيها خطة الحفظ</Text>
+      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>اختر أيام الأسبوع التي لا تُحسب فيها خطة الحفظ</Text>
       <View style={{flexDirection:'row-reverse',flexWrap:'wrap',justifyContent:'space-between',marginTop:12}}>{WD_NAMES.map((n,w)=>{const on=offDays.includes(w);return <Pressable key={w} onPress={()=>setSrc({...src,offDays:on?offDays.filter(x=>x!==w):[...offDays,w].sort()})} style={{width:'23%',marginBottom:8,paddingVertical:10,borderRadius:14,borderWidth:1.5,borderColor:c.gold,backgroundColor:on?'#1F4D36':'transparent',alignItems:'center',justifyContent:'center'}}><Text style={{color:on?'#FFFFFF':c.text,fontSize:12}}>{n}</Text></Pressable>;})}</View>
     </View>;};
 
@@ -957,7 +961,7 @@ function AppInner(){
             {cInvites.map(inv=><View key={inv.id} style={cardS}>
               <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{inv.email?('إيميل: '+inv.email):('الرمز: '+inv.code)}</Text>
               <Text style={{color:c.sub,textAlign:'right',marginTop:4,fontSize:12}}>{'مستخدم '+inv.uses+' من '+inv.max_uses+' • تنتهي '+String(inv.expires_at||'').slice(0,10)}</Text>
-              <Pressable onPress={()=>{act(()=>CM.revokeInvite(inv.id),'تم إلغاء الدعوة');setTimeout(()=>refreshMembers(selC),700);}} style={{marginTop:8}}><Text style={{color:'#B3261E',fontSize:13}}>إلغاء الدعوة</Text></Pressable>
+              <View style={{flexDirection:'row-reverse',marginTop:8}}><Pressable onPress={()=>{Clipboard.setStringAsync(inv.code||'').then(()=>note('تم نسخ الرمز')).catch(()=>note('تعذر النسخ'));}} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13,fontWeight:'700'}}>نسخ الرمز</Text></Pressable><Pressable onPress={()=>{act(()=>CM.revokeInvite(inv.id),'تم إلغاء الدعوة');setTimeout(()=>refreshMembers(selC),700);}}><Text style={{color:'#B3261E',fontSize:13}}>إلغاء الدعوة</Text></Pressable></View>
             </View>)}
           </>}
         </>}
@@ -1077,7 +1081,7 @@ function AppInner(){
         {mTab==='pages'&&<View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:14}}>
           {Array.from({length:604},(_,i)=>i+1).map(p=>{const got=!!memo.pages[p];const col=got?qColor(qOf(memo.pages[p])):null;return <Pressable key={p} onPress={()=>{setMEdit({key:'p'+p,label:'صفحة '+p,list:[p]});setMQ(String(memo.pages[p]?.q??100));}} style={{width:'14.28%',alignItems:'center',paddingVertical:5}}>
             <View style={{width:30,height:30,borderRadius:15,borderWidth:got?0:1.5,borderColor:'#9AA09A',backgroundColor:got?col:'transparent',alignItems:'center',justifyContent:'center'}}>
-              {got?<Ionicons name="checkmark" size={16} color="#FFFFFF"/>:<Text style={{color:'#9AA09A',fontSize:11}}>{p}</Text>}
+              {got?<Text style={{color:'#FFFFFF',fontSize:11,fontWeight:'700'}}>{memo.pages[p]?.q??100}</Text>:<Text style={{color:'#9AA09A',fontSize:11}}>{p}</Text>}
             </View></Pressable>;})}
         </View>}
 
@@ -1085,7 +1089,7 @@ function AppInner(){
           {(mTab==='juz'?(META.j||[]).map(j=>({key:'j'+j.n,label:'الجزء '+j.n,list:juzRange(j.n)})):CH.map(x=>({key:'s'+x.id,label:x.id+'. '+x.n,list:surahRange(x.id)}))).map(row=>{const all=row.list.length>0&&row.list.every(p=>!!memo.pages[p]);const av=avgQ(row.list);const col=av===null?null:qColor(av);return <View key={row.key}>
             <View style={{...cardS,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}>
               <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
-                <View style={{width:26,height:26,borderRadius:13,borderWidth:all?0:1.5,borderColor:'#9AA09A',backgroundColor:all?col:'transparent',alignItems:'center',justifyContent:'center'}}>{all&&<Ionicons name="checkmark" size={15} color="#FFFFFF"/>}</View>
+                <View style={{width:26,height:26,borderRadius:13,borderWidth:all?0:1.5,borderColor:'#9AA09A',backgroundColor:all?col:'transparent',alignItems:'center',justifyContent:'center'}}>{all&&<Text style={{color:'#FFFFFF',fontSize:10,fontWeight:'700'}}>{avgQ}</Text>}</View>
                 <Text style={{color:c.text,marginRight:10,fontWeight:'700'}}>{row.label}</Text>
                 {av!==null&&<Text style={{color:col,marginRight:8,fontSize:12,fontWeight:'700'}}>{av}</Text>}
               </View>

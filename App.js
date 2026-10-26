@@ -10,6 +10,9 @@ import * as ImagePicker from 'expo-image-picker';
 import {captureRef} from 'react-native-view-shot';
 import RNShare from 'react-native-share';
 import * as Notifications from 'expo-notifications';
+import {useAudioRecorder,useAudioRecorderState,RecordingPresets,requestRecordingPermissionsAsync,setAudioModeAsync,createAudioPlayer} from 'expo-audio';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
 import {pullAll,pushAll,pullMemo,pushMemo} from './sync';
@@ -104,6 +107,103 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
       {items.map((l,li)=><Text key={li} numberOfLines={1} onLayout={e=>{const w=e.nativeEvent.layout.width;setWs(prev=>{if(prev[li]===w)return prev;const n=[...prev];n[li]=w;return n;});}} style={mstyle}>{l.w.reduce((acc,[t,s,a,g],j)=>{if(j>0)acc.push(' ');acc.push(<Text key={j}>{glyphMode?(g||t):t}</Text>);return acc;},[])}</Text>)}
     </View>
     <Text style={{opacity:mx>0?1:0,width:tw,fontFamily:fam,fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',textAlign:'center',color:c.text,includeFontPadding:false}}>{children}</Text></View>;}
+
+// ---- شاشة التسجيل: نطاق، تسجيل، رفع، تسجيلاتي ----
+function fmtMs(ms){const t=Math.floor((ms||0)/1000);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+function RecScreen({c,note,CH}){
+  const recorder=useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const rstate=useAudioRecorderState(recorder,250);
+  const [phase,setPhase]=useState('idle');
+  const [sur,setSur]=useState(1),[fromA,setFromA]=useState(1),[toA,setToA]=useState(1);
+  const [pickSurah,setPickSurah]=useState(false);
+  const [list,setList]=useState([]);
+  const [playingId,setPlayingId]=useState(null);
+  const [editId,setEditId]=useState(null),[editName,setEditName]=useState('');
+  const playerRef=useRef(null);
+  const dir=FileSystem.documentDirectory+'recordings/';
+  const surah=CH[sur-1];
+  const maxA=surah?surah.v:1;
+  useEffect(()=>{AsyncStorage.getItem('recs').then(v=>{if(v)setList(JSON.parse(v));}).catch(()=>{});},[]);
+  useEffect(()=>()=>{try{playerRef.current&&playerRef.current.remove();}catch(e){}},[]);
+  const saveList=(next)=>{setList(next);AsyncStorage.setItem('recs',JSON.stringify(next)).catch(()=>{});};
+  const ensureDir=async()=>{await FileSystem.makeDirectoryAsync(dir,{intermediates:true}).catch(()=>{});};
+  const validRange=()=>{if(fromA<1||toA<fromA||toA>maxA){note('نطاق الآيات غير صحيح');return false;}return true;};
+  const group=x=>x.surah+'-'+x.fromAyah+'-'+x.toAyah;
+
+  const start=async()=>{try{if(!validRange())return;const perm=await requestRecordingPermissionsAsync();if(!perm.granted){note('يلزم إذن الميكروفون');return;}
+    await setAudioModeAsync({allowsRecording:true,playsInSilentMode:true});await recorder.prepareToRecordAsync();recorder.record();setPhase('rec');}catch(e){note('تعذر بدء التسجيل');}};
+  const pause=()=>{recorder.pause();setPhase('paused');};
+  const resume=()=>{recorder.record();setPhase('rec');};
+  const finish=async()=>{try{const dur=rstate.durationMillis||0;await recorder.stop();const uri=recorder.uri;setPhase('idle');
+    if(!uri){note('تعذر حفظ التسجيل');return;}await ensureDir();const id=Date.now().toString();const file=dir+id+'.m4a';
+    await FileSystem.copyAsync({from:uri,to:file});
+    saveList([{id,file,createdAt:Date.now(),durationMs:dur,surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,src:'rec',main:false},...list]);
+    note('تم حفظ التسجيل');}catch(e){setPhase('idle');note('تعذر حفظ التسجيل');}};
+  const importFiles=async()=>{try{if(!validRange())return;const res=await DocumentPicker.getDocumentAsync({type:'audio/*',multiple:true,copyToCacheDirectory:true});
+    if(res.canceled||!res.assets)return;await ensureDir();const added=[];
+    for(const a of res.assets){const id=Date.now().toString()+Math.random().toString(36).slice(2,6);const ext=(a.name||'').split('.').pop()||'m4a';const file=dir+id+'.'+ext;
+      await FileSystem.copyAsync({from:a.uri,to:file});added.push({id,file,createdAt:Date.now(),durationMs:0,surah:sur,fromAyah:fromA,toAyah:toA,name:a.name||surah.n,src:'import',main:false});}
+    saveList([...added,...list]);note('تم رفع '+added.length+' ملف');}catch(e){note('تعذر رفع الملفات');}};
+  const setMain=(x)=>saveList(list.map(y=>group(y)===group(x)?{...y,main:y.id===x.id}:y));
+  const play=(x)=>{try{if(playerRef.current){playerRef.current.remove();playerRef.current=null;}const p=createAudioPlayer({uri:x.file});playerRef.current=p;
+    p.addListener('playbackStatusUpdate',st=>{if(st.didJustFinish)setPlayingId(null);});p.play();setPlayingId(x.id);}catch(e){note('تعذر تشغيل التسجيل');}};
+  const stopPlay=()=>{try{playerRef.current&&playerRef.current.pause();}catch(e){}setPlayingId(null);};
+  const removeRec=async(x)=>{if(playingId===x.id)stopPlay();await FileSystem.deleteAsync(x.file,{idempotent:true}).catch(()=>{});saveList(list.filter(y=>y.id!==x.id));};
+  const renameRec=(x)=>{if(!editName.trim())return;saveList(list.map(y=>y.id===x.id?{...y,name:editName.trim()}:y));setEditId(null);setEditName('');};
+
+  const stepper=(label,val,set,mn,mx)=><View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:10}}>
+    <Text style={{color:c.text}}>{label}</Text>
+    <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+      <Pressable onPress={()=>set(Math.min(mx,val+1))} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>+</Text></Pressable>
+      <Text style={{color:c.text,fontSize:17,marginHorizontal:10,minWidth:28,textAlign:'center'}}>{val}</Text>
+      <Pressable onPress={()=>set(Math.max(mn,val-1))} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>−</Text></Pressable>
+    </View></View>;
+
+  return <ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
+    <View style={{...cardS}}>
+      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>النطاق</Text>
+      <Pressable onPress={()=>setPickSurah(!pickSurah)} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:10,paddingHorizontal:12,flexDirection:'row-reverse',justifyContent:'space-between'}}>
+        <Text style={{color:c.text}}>{surah?surah.n:''}</Text><Text style={{color:c.sub}}>{pickSurah?'إغلاق':'تغيير'}</Text>
+      </Pressable>
+      {pickSurah&&<ScrollView style={{maxHeight:220,marginTop:8}}>{CH.map(x=><Pressable key={x.id} onPress={()=>{setSur(x.id);setFromA(1);setToA(1);setPickSurah(false);}} style={{paddingVertical:8,borderBottomWidth:0.5,borderColor:c.gold}}><Text style={{color:sur===x.id?c.green:c.text,fontWeight:sur===x.id?'700':'400',textAlign:'right'}}>{x.id+'. '+x.n}</Text></Pressable>)}</ScrollView>}
+      {stepper('من آية',fromA,(v)=>{setFromA(v);if(toA<v)setToA(v);},1,maxA)}
+      {stepper('إلى آية',toA,(v)=>setToA(Math.max(v,fromA)),1,maxA)}
+    </View>
+
+    <View style={{...cardS,marginTop:14,alignItems:'center'}}>
+      <Text style={{color:c.text,fontSize:28,fontWeight:'700'}}>{fmtMs(rstate.durationMillis)}</Text>
+      <Text style={{color:c.sub,marginTop:4}}>{phase==='rec'?'جاري التسجيل':phase==='paused'?'متوقف مؤقتاً':'جاهز'}</Text>
+      <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'center',marginTop:16}}>
+        {phase==='idle'&&<Pressable onPress={start} style={{width:74,height:74,borderRadius:37,backgroundColor:'#1F4D36',alignItems:'center',justifyContent:'center'}}><Ionicons name="mic" size={30} color="#F3DC8A"/></Pressable>}
+        {phase!=='idle'&&<>
+          <Pressable onPress={phase==='rec'?pause:resume} style={{width:60,height:60,borderRadius:30,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center',marginHorizontal:8}}><Ionicons name={phase==='rec'?'pause':'play'} size={24} color={c.text}/></Pressable>
+          <Pressable onPress={finish} style={{width:60,height:60,borderRadius:30,backgroundColor:'#B3261E',alignItems:'center',justifyContent:'center',marginHorizontal:8}}><Ionicons name="stop" size={24} color="#fff"/></Pressable>
+        </>}
+      </View>
+      {phase==='idle'&&<Pressable onPress={importFiles} style={{marginTop:16,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:10,paddingHorizontal:20}}><Text style={{color:c.text}}>رفع من الجوال</Text></Pressable>}
+    </View>
+
+    <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>تسجيلاتي</Text>
+    {list.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>ما عندك تسجيلات بعد</Text>}
+    {list.map(x=><View key={x.id} style={{...cardS,marginTop:10}}>
+      <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+        <Pressable onPress={()=>setMain(x)} style={{flexDirection:'row-reverse',alignItems:'center'}}>
+          <View style={{width:22,height:22,borderRadius:11,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}>{x.main&&<View style={{width:10,height:10,borderRadius:5,backgroundColor:c.green}}/>}</View>
+          <Text style={{color:c.sub,fontSize:12,marginRight:6}}>رئيسي</Text>
+        </Pressable>
+        <Pressable onPress={()=>playingId===x.id?stopPlay():play(x)}><Ionicons name={playingId===x.id?'stop-circle-outline':'play-circle-outline'} size={34} color={c.green}/></Pressable>
+      </View>
+      {editId===x.id?<View style={{flexDirection:'row-reverse',marginTop:8,alignItems:'center'}}>
+        <TextInput value={editName} onChangeText={setEditName} style={{flex:1,borderWidth:1,borderColor:c.gold,borderRadius:10,padding:8,color:c.text,textAlign:'right'}}/>
+        <Pressable onPress={()=>renameRec(x)} style={{marginRight:8}}><Text style={{color:c.green,fontWeight:'700'}}>حفظ</Text></Pressable>
+      </View>:<Text style={{color:c.text,fontWeight:'700',textAlign:'right',marginTop:6}}>{x.name}</Text>}
+      <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:2}}>{new Date(x.createdAt).toLocaleDateString('ar')+(x.durationMs?' • '+fmtMs(x.durationMs):'')}</Text>
+      <View style={{flexDirection:'row-reverse',marginTop:8}}>
+        <Pressable onPress={()=>{setEditId(x.id);setEditName(x.name);}} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>تغيير الاسم</Text></Pressable>
+        <Pressable onPress={()=>removeRec(x)}><Text style={{color:'#B3261E',fontSize:13}}>حذف</Text></Pressable>
+      </View>
+    </View>)}
+  </ScrollView>;}
 
 function Pg({p,w,h,sel,onTap,c}){
   const [fontReady,setFontReady]=useState(false);
@@ -1204,14 +1304,15 @@ function AppInner(){
         {todayLog.length>0&&<View style={{marginTop:24}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>قرأت اليوم</Text>{todayLog.map((x,i)=><Text key={i} style={{color:c.sub,textAlign:'right',marginTop:6}}>{'من صفحة '+x.from+' إلى '+x.to}</Text>)}</View>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
-      {!mush&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&view!=='memo'&&view!=='notifs'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
+      {view==='rec'&&<RecScreen c={c} note={note} CH={CH}/>}
+      {!mush&&view!=='rec'&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&view!=='memo'&&view!=='notifs'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
     </View>
     <View pointerEvents={show?'auto':'none'} style={{height:84+insets.bottom,opacity:show?1:0}}>
       <View style={{position:'absolute',left:12,right:12,bottom:8+insets.bottom,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
         <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="الإعدادات" ic="settings-outline"/></View>
-      <Pressable onPress={()=>setView('rec')} onLongPress={()=>setFab(true)} delayLongPress={2000} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:31,backgroundColor:c.band,borderWidth:3,borderColor:(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
+      <Pressable onPress={()=>setView('rec')} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:31,backgroundColor:c.band,borderWidth:3,borderColor:(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
         <Ionicons name="mic" size={30} color="#fff"/></Pressable></View>
     {!!toast&&<View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
 
@@ -1239,12 +1340,7 @@ function AppInner(){
       </Pressable>
     </Modal>
 
-    <Modal visible={fab} transparent animationType="fade" onRequestClose={()=>setFab(false)}>
-      <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.45)',justifyContent:'flex-end',alignItems:'center',paddingBottom:100}]} onPress={()=>setFab(false)}>
-        <View style={{backgroundColor:c.page,borderRadius:40,borderWidth:1.5,borderColor:c.gold,padding:10,alignItems:'center'}}>
-          <Opt ic="mic" t="تسجيل" f={()=>{setFab(false);setView('rec');}}/><Opt ic="play" t="استماع بصوتي" f={()=>{setFab(false);setView('voice');}}/>
-          <Pressable onPress={()=>setFab(false)} style={{width:58,height:58,borderRadius:29,backgroundColor:'#B3261E',alignItems:'center',justifyContent:'center',marginTop:8}}><Ionicons name="close" size={30} color="#fff"/></Pressable>
-        </View></Pressable></Modal>
+
 
     <Modal visible={pick==='juz'||pick==='surah'} transparent animationType="slide" onRequestClose={()=>setPick(null)}>
       <View style={[L,{flex:1,backgroundColor:c.bg,paddingTop:StatusBar.currentHeight||30}]}>

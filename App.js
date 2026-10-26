@@ -21,6 +21,7 @@ I18nManager.allowRTL(false);I18nManager.forceRTL(false);
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldShowBanner:true,shouldShowList:true,shouldPlaySound:false,shouldSetBadge:false})});
 const L={direction:'ltr'};
 const CH=META.c, MARK=/^[٠-٩]+$/;
+const BASMALA_GLYPHS=((PAGES[0].find(l=>l.k==='a')||{}).w||[]).filter(w=>w[1]===1&&w[2]===1&&!MARK.test(w[0])).map(w=>w[3]).join(' ');
 const norm=s=>s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/[ٱأإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
 const AY=new Map();
 PAGES.forEach((pg,i)=>pg.forEach(l=>l.k==='a'&&l.w.forEach(([t,s,a])=>{
@@ -129,10 +130,10 @@ function Pg({p,w,h,sel,onTap,c}){
             <View style={{flex:1,borderWidth:2,borderColor:c.gold,borderRadius:14,backgroundColor:c.band,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14}}>
               <View pointerEvents="none" style={{position:'absolute',top:2,left:2,right:2,bottom:2,borderWidth:1,borderColor:c.gold,borderRadius:11,opacity:0.7}}/>
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{'ترتيبها '+ch.id}</Text>
-              <Text style={ch.h?{fontFamily:'SurahHdr',fontSize:fs*1.6,color:'#F3DC8A',includeFontPadding:false}:{fontFamily:'Hafs',fontSize:fs*1.05,color:'#F3DC8A',includeFontPadding:false,marginTop:-fs*0.25}}>{ch.h||('سورة '+SN(l.n))}</Text>
+              <Text numberOfLines={1} style={ch.h?{fontFamily:'SurahHdr',fontSize:lh*0.5,lineHeight:Math.round(lh*0.75),color:'#F3DC8A',includeFontPadding:false}:{fontFamily:'Hafs',fontSize:lh*0.42,lineHeight:Math.round(lh*0.75),color:'#F3DC8A',includeFontPadding:false}}>{ch.h||('سورة '+SN(l.n))}</Text>
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
-            <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
+            <Text numberOfLines={1} style={{textAlign:'center',fontFamily:fontOf(1),fontSize:fs,lineHeight:Math.round(fs*1.9),includeFontPadding:false,color:c.text,writingDirection:'rtl'}}>{fontOf(1)==='Hafs'?META.bas:BASMALA_GLYPHS}</Text></View>;
           return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)+'-'+(fontReady?'qpc':'fallback')} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} p={p} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>;})}
         </View>
       </View>
@@ -261,6 +262,7 @@ const khatmaStats=(k,readLog,today)=>{
 function AppInner(){
   const insets=useSafeAreaInsets();
   const [ok]=useFonts({Hafs:require('./Hafs.ttf'),SurahHdr:require('./SurahHdr.ttf')});
+  useEffect(()=>{loadPF(1);},[]);
   const sysDark=useColorScheme()==='dark';
   const [themeMode,setThemeMode]=useState('system');
   useEffect(()=>{AsyncStorage.getItem('theme').then(v=>{if(v)setThemeMode(v);}).catch(()=>{});},[]);

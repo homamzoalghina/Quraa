@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
-import {View,Text,Image,ScrollView,FlatList,Pressable,Modal,TextInput,useWindowDimensions,useColorScheme,StatusBar,Share,PanResponder,I18nManager,Animated,AppState,BackHandler} from 'react-native';
+import {View,Text,Image,ScrollView,FlatList,Pressable,Modal,TextInput,useWindowDimensions,useColorScheme,StatusBar,Share,PanResponder,I18nManager,Animated,AppState,BackHandler,Platform} from 'react-native';
 import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useFonts} from 'expo-font';
 import * as Font from 'expo-font';
@@ -388,6 +388,14 @@ function AppInner(){
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
   const [calOpen,setCalOpen]=useState(false);
+  const REM_ID='memo-reminder';
+  const scheduleMemoReminder=async(r)=>{try{await Notifications.cancelScheduledNotificationAsync(REM_ID).catch(()=>{});if(!r||!r.enabled)return true;
+    const perm=await Notifications.getPermissionsAsync();let st=perm.status;if(st!=='granted'){const req=await Notifications.requestPermissionsAsync();st=req.status;}
+    if(st!=='granted'){note('فعّل الإشعارات من إعدادات الجهاز');return false;}
+    await Notifications.scheduleNotificationAsync({identifier:REM_ID,content:{title:'وقت الحفظ',body:'مهام حفظ اليوم بانتظارك في قُرّاء'},trigger:{type:'daily',hour:r.hour,minute:r.minute}});return true;}catch(e){note('تعذر ضبط التذكير');return false;}};
+  const setReminder=async(r)=>{const ok=await scheduleMemoReminder(r);if(ok)saveMemo({...memo,plan:{...memo.plan,reminder:r}});};
+  const rem=(memo.plan&&memo.plan.reminder)||{enabled:false,hour:8,minute:0};
+  useEffect(()=>{if(Platform.OS==='android'){Notifications.setNotificationChannelAsync('default',{name:'default',importance:Notifications.AndroidImportance.DEFAULT}).catch(()=>{});}},[]);
   const pickCommAvatar=async()=>{try{const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.6});if(r.canceled||!r.assets||!r.assets[0])return;const target=selC;const u=await CM.uploadCommunityAvatar(target.id,r.assets[0].uri);setSelC(x=>x&&x.id===target.id?{...x,avatar_url:u}:x);note('تم تحديث صورة المجتمع');setTimeout(loadCom,700);}catch(e){note('تعذر رفع الصورة: '+(e.message||e));}};
   const [lgDate,setLgDate]=useState(null);
   const [mOff,setMOff]=useState({offDays:[],offDates:[]});
@@ -1151,6 +1159,25 @@ function AppInner(){
             </View>
           </View>
           {renderOffEditor(memo.plan,(x)=>saveMemo({...memo,plan:{...memo.plan,...x},assigned:{}}))}
+          <View style={{...cardS,marginTop:14}}>
+            <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+              <Text style={{color:c.text,fontWeight:'700'}}>تذكير الحفظ</Text>
+              <Pressable onPress={()=>setReminder({...rem,enabled:!rem.enabled})} style={{paddingVertical:6,paddingHorizontal:14,borderRadius:14,backgroundColor:rem.enabled?'#1F4D36':'transparent',borderWidth:1.5,borderColor:c.gold}}><Text style={{color:rem.enabled?'#FFFFFF':c.text}}>{rem.enabled?'مفعّل':'متوقف'}</Text></Pressable>
+            </View>
+            <View style={{flexDirection:'row-reverse',justifyContent:'space-around',alignItems:'center',marginTop:12}}>
+              <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+                <Pressable onPress={()=>setReminder({...rem,hour:(rem.hour+1)%24})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+</Text></Pressable>
+                <Text style={{color:c.text,fontSize:18,marginHorizontal:10,minWidth:36,textAlign:'center'}}>{String(rem.hour).padStart(2,'0')}</Text>
+                <Pressable onPress={()=>setReminder({...rem,hour:(rem.hour+23)%24})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>−</Text></Pressable>
+              </View>
+              <Text style={{color:c.text,fontSize:18}}>:</Text>
+              <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+                <Pressable onPress={()=>setReminder({...rem,minute:(rem.minute+5)%60})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+</Text></Pressable>
+                <Text style={{color:c.text,fontSize:18,marginHorizontal:10,minWidth:36,textAlign:'center'}}>{String(rem.minute).padStart(2,'0')}</Text>
+                <Pressable onPress={()=>setReminder({...rem,minute:(rem.minute+55)%60})} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>−</Text></Pressable>
+              </View>
+            </View>
+          </View>
           {renderCalendar(memo.plan.dailyNew||1,memo.plan)}
           <Pressable onPress={()=>saveMemo({...memo,plan:null,assigned:{}})} style={{...dangerB,marginTop:14}}><Text style={{color:'#B3261E'}}>إيقاف الخطة</Text></Pressable>
         </>}

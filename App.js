@@ -6,6 +6,7 @@ import * as Font from 'expo-font';
 import PAGE_FONTS from './pageFontSources';
 import {Ionicons} from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import * as ImagePicker from 'expo-image-picker';
 import {captureRef} from 'react-native-view-shot';
 import RNShare from 'react-native-share';
 import * as Notifications from 'expo-notifications';
@@ -21,6 +22,7 @@ I18nManager.allowRTL(false);I18nManager.forceRTL(false);
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldShowBanner:true,shouldShowList:true,shouldPlaySound:false,shouldSetBadge:false})});
 const L={direction:'ltr'};
 const CH=META.c, MARK=/^[٠-٩]+$/;
+function CAvatar({u,n,s=52}){return <View style={{width:s,height:s,borderRadius:s/2,backgroundColor:'#1F4D36',borderWidth:1.5,borderColor:'#C9A227',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>{u?<Image source={{uri:u}} style={{width:s,height:s}}/>:<Text style={{color:'#F3DC8A',fontSize:s*0.38,fontWeight:'700'}}>{String(n||'?').trim().charAt(0)||'؟'}</Text>}</View>;}
 const BASMALA_GLYPHS=((PAGES[0].find(l=>l.k==='a')||{}).w||[]).filter(w=>w[1]===1&&w[2]===1&&!MARK.test(w[0])).map(w=>w[3]).join(' ');
 const norm=s=>s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/[ٱأإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
 const AY=new Map();
@@ -384,6 +386,7 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
+  const pickCommAvatar=async()=>{try{const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.6});if(r.canceled||!r.assets||!r.assets[0])return;const target=selC;const u=await CM.uploadCommunityAvatar(target.id,r.assets[0].uri);setSelC(x=>x&&x.id===target.id?{...x,avatar_url:u}:x);note('تم تحديث صورة المجتمع');setTimeout(loadCom,700);}catch(e){note('تعذر رفع الصورة: '+(e.message||e));}};
   const [lgDate,setLgDate]=useState(null);
   const [mOff,setMOff]=useState({offDays:[],offDates:[]});
   const [offInput,setOffInput]=useState('');
@@ -842,7 +845,7 @@ function AppInner(){
               <Pressable onPress={()=>{if(!joinCode.trim())return;act(()=>CM.redeemInvite(joinCode.trim()),'انضممت للمجتمع');setJoinCode('');setTimeout(loadCom,900);}} style={{marginRight:8,backgroundColor:'#1F4D36',borderRadius:14,paddingHorizontal:14,justifyContent:'center'}}><Text style={{color:'#FFFFFF'}}>انضمام</Text></Pressable>
             </View>}
             {searchMode==='name'&&comRes.map(x=><Pressable key={x.id} onPress={()=>openCom(x)} style={{...cardS,flexDirection:'row-reverse',alignItems:'center'}}>
-              <View style={{width:52,height:52,borderRadius:26,backgroundColor:'#1F4D36',borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#F3DC8A',fontSize:20,fontWeight:'700'}}>{avatarOf(x.name)}</Text></View>
+              <CAvatar u={x.avatar_url} n={x.name} s={52}/>
               <View style={{flex:1,marginRight:12}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{x.name}</Text></View>
               <View style={{backgroundColor:x.visibility==='private'?c.band:'#F3DC8A',borderRadius:10,paddingVertical:3,paddingHorizontal:10}}><Text style={{color:x.visibility==='private'?'#F3DC8A':'#1B1B18',fontSize:11,fontWeight:'700'}}>{x.visibility==='private'?'خاص':'عام'}</Text></View>
             </Pressable>)}
@@ -851,7 +854,7 @@ function AppInner(){
           {comTab==='mine'&&<>
             {myComs.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:16}}>لست عضواً في أي مجتمع بعد</Text>}
             {myComs.map(m=><Pressable key={m.id} onPress={()=>openCom(m)} style={{...cardS,flexDirection:'row-reverse',alignItems:'center'}}>
-              <View style={{width:52,height:52,borderRadius:26,backgroundColor:'#1F4D36',borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#F3DC8A',fontSize:20,fontWeight:'700'}}>{avatarOf(m.name)}</Text></View>
+              <CAvatar u={m.avatar_url} n={m.name} s={52}/>
               <View style={{flex:1,marginRight:12}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{m.name}</Text></View>
               <View style={{backgroundColor:m.role==='manager'?'#F3DC8A':c.band,borderRadius:10,paddingVertical:3,paddingHorizontal:10}}><Text style={{color:m.role==='manager'?'#1B1B18':'#F3DC8A',fontSize:11,fontWeight:'700'}}>{m.role==='manager'?'مدير':m.role==='admin'?'مشرف':'عضو'}</Text></View>
             </Pressable>)}
@@ -860,7 +863,7 @@ function AppInner(){
           {comTab==='public'&&<>
             {discover.filter(x=>!myComs.some(m=>m.id===x.id)).length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:16}}>لا توجد مجتمعات عامة جديدة</Text>}
             {discover.filter(x=>!myComs.some(m=>m.id===x.id)).map(x=><Pressable key={x.id} onPress={()=>openCom(x)} style={{...cardS,flexDirection:'row-reverse',alignItems:'center'}}>
-              <View style={{width:52,height:52,borderRadius:26,backgroundColor:'#1F4D36',borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#F3DC8A',fontSize:20,fontWeight:'700'}}>{avatarOf(x.name)}</Text></View>
+              <CAvatar u={x.avatar_url} n={x.name} s={52}/>
               <View style={{flex:1,marginRight:12}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{x.name}</Text>{!!x.description&&<Text numberOfLines={1} style={{color:c.sub,textAlign:'right',marginTop:2,fontSize:12}}>{x.description}</Text>}</View>
               <View style={{backgroundColor:'#F3DC8A',borderRadius:10,paddingVertical:3,paddingHorizontal:10}}><Text style={{color:'#1B1B18',fontSize:11,fontWeight:'700'}}>عام</Text></View>
             </Pressable>)}
@@ -893,8 +896,9 @@ function AppInner(){
       </ScrollView>}
       {view==='comd'&&selC&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
         <View style={{backgroundColor:'#1F4D36',borderRadius:24,borderWidth:1.5,borderColor:c.gold,padding:20,alignItems:'center'}}>
-          <View style={{width:84,height:84,borderRadius:42,backgroundColor:'#0E2E20',borderWidth:2,borderColor:'#F3DC8A',alignItems:'center',justifyContent:'center'}}><Text style={{color:'#F3DC8A',fontSize:34,fontWeight:'700'}}>{avatarOf(selC.name)}</Text></View>
+          <CAvatar u={selC.avatar_url} n={selC.name} s={84}/>
           <Text style={{color:'#F3DC8A',fontSize:22,fontWeight:'700',marginTop:12}}>{selC.name}</Text>
+          {(cRole==='manager'||cRole==='admin'||member?.role==='owner')&&<Pressable onPress={pickCommAvatar} style={{marginTop:10,backgroundColor:'#F3DC8A',borderRadius:12,paddingVertical:7,paddingHorizontal:14}}><Text style={{color:'#1B1B18',fontSize:13,fontWeight:'700'}}>تغيير صورة المجتمع</Text></Pressable>}
           <View style={{flexDirection:'row',marginTop:10}}>
             <View style={{backgroundColor:'#F3DC8A',borderRadius:10,paddingVertical:4,paddingHorizontal:10}}><Text style={{color:'#1B1B18',fontSize:12,fontWeight:'700'}}>{cRole==='manager'?'مدير المجتمع':cRole==='admin'?'مشرف':cRole==='member'?'عضو':'غير منضم'}</Text></View>
             <View style={{backgroundColor:'rgba(255,255,255,0.15)',borderRadius:10,paddingVertical:4,paddingHorizontal:10,marginRight:8}}><Text style={{color:'#E9E4D0',fontSize:12}}>{selC.visibility==='private'?'خاص':'عام'}</Text></View>

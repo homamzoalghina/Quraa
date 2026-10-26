@@ -1,3 +1,4 @@
+import * as FileSystem from 'expo-file-system/legacy';
 import {supabase} from './supabase';
 
 async function uid() {
@@ -25,13 +26,13 @@ export async function reviewCommunity(id, approve, reason) {
   if (error) throw error;
 }
 export async function listApproved() {
-  const {data, error} = await supabase.from('communities').select('id,name,description,visibility')
+  const {data, error} = await supabase.from('communities').select('id,name,description,visibility,avatar_url')
     .eq('status', 'approved').eq('visibility', 'public').order('created_at', {ascending: false});
   if (error) throw error;
   return data || [];
 }
 export async function searchCommunities(q) {
-  const {data, error} = await supabase.from('communities').select('id,name,description,visibility')
+  const {data, error} = await supabase.from('communities').select('id,name,description,visibility,avatar_url')
     .eq('status', 'approved').eq('visibility', 'public').ilike('name', '%' + q + '%').limit(30);
   if (error) throw error;
   return data || [];
@@ -44,7 +45,7 @@ export async function listPending() {
 export async function myCommunities() {
   const u = await uid();
   if (!u) return [];
-  const {data, error} = await supabase.from('community_members').select('role, communities(id,name,description,visibility,status)').eq('user_id', u);
+  const {data, error} = await supabase.from('community_members').select('role, communities(id,name,description,visibility,status,avatar_url)').eq('user_id', u);
   if (error) throw error;
   return (data || []).filter(r => r.communities).map(r => ({...r.communities, role: r.role}));
 }
@@ -230,4 +231,33 @@ export async function sendGroupMessage(groupId, body, authorName) {
 export async function deleteGroupMessage(id) {
   const {error} = await supabase.from('group_messages').delete().eq('id', id);
   if (error) throw error;
+}
+
+// ---- صورة المجتمع ----
+function base64ToBytes(b64) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const lookup = {};
+  for (let i = 0; i < chars.length; i++) lookup[chars[i]] = i;
+  const clean = b64.replace(/[^A-Za-z0-9+/]/g, '');
+  const out = new Uint8Array(Math.floor(clean.length * 3 / 4));
+  let p = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const e1 = lookup[clean[i]], e2 = lookup[clean[i + 1]], e3 = lookup[clean[i + 2]], e4 = lookup[clean[i + 3]];
+    out[p++] = (e1 << 2) | (e2 >> 4);
+    if (i + 2 < clean.length) out[p++] = ((e2 & 15) << 4) | (e3 >> 2);
+    if (i + 3 < clean.length) out[p++] = ((e3 & 3) << 6) | e4;
+  }
+  return out.subarray(0, p);
+}
+export async function uploadCommunityAvatar(communityId, uri) {
+  const b64 = await FileSystem.readAsStringAsync(uri, {encoding: 'base64'});
+  const bytes = base64ToBytes(b64);
+  const path = communityId + '/avatar.jpg';
+  const {error: upErr} = await supabase.storage.from('community-avatars').upload(path, bytes, {contentType: 'image/jpeg', upsert: true});
+  if (upErr) throw upErr;
+  const {data} = supabase.storage.from('community-avatars').getPublicUrl(path);
+  const url = data.publicUrl + '?v=' + Date.now();
+  const {error} = await supabase.rpc('set_community_avatar', {p_community: communityId, p_url: url});
+  if (error) throw error;
+  return url;
 }

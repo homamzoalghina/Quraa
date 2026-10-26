@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import {captureRef} from 'react-native-view-shot';
 import RNShare from 'react-native-share';
 import * as Notifications from 'expo-notifications';
-import {useAudioRecorder,useAudioRecorderState,RecordingPresets,requestRecordingPermissionsAsync,setAudioModeAsync,createAudioPlayer} from 'expo-audio';
+import {Audio} from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -111,8 +111,8 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
 // ---- شاشة التسجيل: نطاق، تسجيل، رفع، تسجيلاتي ----
 function fmtMs(ms){const t=Math.floor((ms||0)/1000);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
 function RecScreen({c,note,CH}){
-  const recorder=useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const rstate=useAudioRecorderState(recorder,250);
+  const recRef=useRef(null);
+  const [dur,setDur]=useState(0);
   const [phase,setPhase]=useState('idle');
   const [sur,setSur]=useState(1),[fromA,setFromA]=useState(1),[toA,setToA]=useState(1);
   const [pickSurah,setPickSurah]=useState(false);
@@ -124,20 +124,22 @@ function RecScreen({c,note,CH}){
   const surah=CH[sur-1];
   const maxA=surah?surah.v:1;
   useEffect(()=>{AsyncStorage.getItem('recs').then(v=>{if(v)setList(JSON.parse(v));}).catch(()=>{});},[]);
-  useEffect(()=>()=>{try{playerRef.current&&playerRef.current.remove();}catch(e){}},[]);
+  useEffect(()=>()=>{try{playerRef.current&&playerRef.current.unloadAsync();}catch(e){}},[]);
   const saveList=(next)=>{setList(next);AsyncStorage.setItem('recs',JSON.stringify(next)).catch(()=>{});};
   const ensureDir=async()=>{await FileSystem.makeDirectoryAsync(dir,{intermediates:true}).catch(()=>{});};
   const validRange=()=>{if(fromA<1||toA<fromA||toA>maxA){note('نطاق الآيات غير صحيح');return false;}return true;};
   const group=x=>x.surah+'-'+x.fromAyah+'-'+x.toAyah;
 
-  const start=async()=>{try{if(!validRange())return;const perm=await requestRecordingPermissionsAsync();if(!perm.granted){note('يلزم إذن الميكروفون');return;}
-    await setAudioModeAsync({allowsRecording:true,playsInSilentMode:true});await recorder.prepareToRecordAsync();recorder.record();setPhase('rec');}catch(e){note('تعذر بدء التسجيل');}};
-  const pause=()=>{recorder.pause();setPhase('paused');};
-  const resume=()=>{recorder.record();setPhase('rec');};
-  const finish=async()=>{try{const dur=rstate.durationMillis||0;await recorder.stop();const uri=recorder.uri;setPhase('idle');
+  const start=async()=>{try{if(!validRange())return;const perm=await Audio.requestPermissionsAsync();if(!perm.granted){note('يلزم إذن الميكروفون');return;}
+    await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true});
+    const {recording}=await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY,(st)=>{setDur(st.durationMillis||0);},250);
+    recRef.current=recording;setDur(0);setPhase('rec');}catch(e){note('تعذر بدء التسجيل');}};
+  const pause=async()=>{try{await recRef.current.pauseAsync();setPhase('paused');}catch(e){}};
+  const resume=async()=>{try{await recRef.current.startAsync();setPhase('rec');}catch(e){}};
+  const finish=async()=>{try{const r=recRef.current;const d=dur;await r.stopAndUnloadAsync();const uri=r.getURI();recRef.current=null;setPhase('idle');
     if(!uri){note('تعذر حفظ التسجيل');return;}await ensureDir();const id=Date.now().toString();const file=dir+id+'.m4a';
     await FileSystem.copyAsync({from:uri,to:file});
-    saveList([{id,file,createdAt:Date.now(),durationMs:dur,surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,src:'rec',main:false},...list]);
+    saveList([{id,file,createdAt:Date.now(),durationMs:d,surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,src:'rec',main:false},...list]);
     note('تم حفظ التسجيل');}catch(e){setPhase('idle');note('تعذر حفظ التسجيل');}};
   const importFiles=async()=>{try{if(!validRange())return;const res=await DocumentPicker.getDocumentAsync({type:'audio/*',multiple:true,copyToCacheDirectory:true});
     if(res.canceled||!res.assets)return;await ensureDir();const added=[];
@@ -145,9 +147,10 @@ function RecScreen({c,note,CH}){
       await FileSystem.copyAsync({from:a.uri,to:file});added.push({id,file,createdAt:Date.now(),durationMs:0,surah:sur,fromAyah:fromA,toAyah:toA,name:a.name||surah.n,src:'import',main:false});}
     saveList([...added,...list]);note('تم رفع '+added.length+' ملف');}catch(e){note('تعذر رفع الملفات');}};
   const setMain=(x)=>saveList(list.map(y=>group(y)===group(x)?{...y,main:y.id===x.id}:y));
-  const play=(x)=>{try{if(playerRef.current){playerRef.current.remove();playerRef.current=null;}const p=createAudioPlayer({uri:x.file});playerRef.current=p;
-    p.addListener('playbackStatusUpdate',st=>{if(st.didJustFinish)setPlayingId(null);});p.play();setPlayingId(x.id);}catch(e){note('تعذر تشغيل التسجيل');}};
-  const stopPlay=()=>{try{playerRef.current&&playerRef.current.pause();}catch(e){}setPlayingId(null);};
+  const play=async(x)=>{try{if(playerRef.current){await playerRef.current.unloadAsync();playerRef.current=null;}
+    const {sound}=await Audio.Sound.createAsync({uri:x.file});playerRef.current=sound;
+    sound.setOnPlaybackStatusUpdate((st)=>{if(st.didJustFinish)setPlayingId(null);});await sound.playAsync();setPlayingId(x.id);}catch(e){note('تعذر تشغيل التسجيل');}};
+  const stopPlay=async()=>{try{if(playerRef.current)await playerRef.current.stopAsync();}catch(e){}setPlayingId(null);};
   const removeRec=async(x)=>{if(playingId===x.id)stopPlay();await FileSystem.deleteAsync(x.file,{idempotent:true}).catch(()=>{});saveList(list.filter(y=>y.id!==x.id));};
   const renameRec=(x)=>{if(!editName.trim())return;saveList(list.map(y=>y.id===x.id?{...y,name:editName.trim()}:y));setEditId(null);setEditName('');};
 
@@ -171,7 +174,7 @@ function RecScreen({c,note,CH}){
     </View>
 
     <View style={{...cardS,marginTop:14,alignItems:'center'}}>
-      <Text style={{color:c.text,fontSize:28,fontWeight:'700'}}>{fmtMs(rstate.durationMillis)}</Text>
+      <Text style={{color:c.text,fontSize:28,fontWeight:'700'}}>{fmtMs(dur)}</Text>
       <Text style={{color:c.sub,marginTop:4}}>{phase==='rec'?'جاري التسجيل':phase==='paused'?'متوقف مؤقتاً':'جاهز'}</Text>
       <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'center',marginTop:16}}>
         {phase==='idle'&&<Pressable onPress={start} style={{width:74,height:74,borderRadius:37,backgroundColor:'#1F4D36',alignItems:'center',justifyContent:'center'}}><Ionicons name="mic" size={30} color="#F3DC8A"/></Pressable>}

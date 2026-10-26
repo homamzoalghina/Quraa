@@ -107,6 +107,7 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
 
 function Pg({p,w,h,sel,onTap,c}){
   const [fontReady,setFontReady]=useState(false);
+  // the basmala uses the Fatiha's own font; wait until it has loaded, then show it
   const pageFontFamily='QPCPage'+p;
   useEffect(()=>{
     let active=true;
@@ -135,7 +136,7 @@ function Pg({p,w,h,sel,onTap,c}){
               <Text numberOfLines={1} style={ch.h?{fontFamily:'SurahHdr',fontSize:lh*0.5,lineHeight:Math.round(lh*0.75),color:'#F3DC8A',includeFontPadding:false}:{fontFamily:'Hafs',fontSize:lh*0.42,lineHeight:Math.round(lh*0.75),color:'#F3DC8A',includeFontPadding:false}}>{ch.h||('سورة '+SN(l.n))}</Text>
               <Text style={{color:'#F3DC8A',fontSize:sm}}>{ch.v+' آية'}</Text></View></View>;}
           if(l.k==='b')return <View key={i} style={{height:lh,justifyContent:'center'}}>
-            <Text numberOfLines={1} style={{textAlign:'center',fontFamily:fontOf(1),fontSize:fs*1.35,lineHeight:Math.round(fs*2.4),includeFontPadding:false,color:c.text,writingDirection:'rtl'}}>{fontOf(1)==='Hafs'?META.bas:BASMALA_GLYPHS}</Text></View>;
+            <Text style={{textAlign:'center',fontFamily:'Hafs',fontSize:fs,color:c.text}}>{META.bas}</Text></View>;
           return <Line key={i+'-'+Math.round(fs)+'-'+Math.round(w)+'-'+(fontReady?'qpc':'fallback')} l={l} fs={fs} lh={lh} sel={sel} onTap={onTap} c={c} aw={w-80} p={p} fontFamily={fontReady?pageFontFamily:'Hafs'} glyphMode={fontReady}/>;})}
         </View>
       </View>

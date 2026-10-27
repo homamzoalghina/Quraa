@@ -15,7 +15,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
-import {pullAll,pushAll,pullMemo,pushMemo,getUsername,setUsername} from './sync';
+import {pullAll,pushAll,pullMemo,pushMemo,getProfile,setUsername} from './sync';
 import * as CM from './communities';
 import PAGES from './pages.json';
 import META from './chapters.json';
@@ -111,8 +111,9 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
 
 // ---- شاشة التسجيل: نطاق، تسجيل، رفع، تسجيلاتي ----
 function fmtMs(ms){const t=Math.floor((ms||0)/1000);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
-function RecScreen({c,note,CH,prefill,readerName}){
+function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus}){
   const cardS={backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:16,marginTop:12};
+  useEffect(()=>{if(onStatus)onStatus(phase,dur);},[phase,dur]);
   const recRef=useRef(null);
   const [dur,setDur]=useState(0);
   const [bars,setBars]=useState(Array(25).fill(0.04));
@@ -159,11 +160,12 @@ function RecScreen({c,note,CH,prefill,readerName}){
     recRef.current=recording;setDur(0);setPhase('rec');}catch(e){note('تعذر بدء التسجيل');}};
   const pause=async()=>{try{await recRef.current.pauseAsync();setPhase('paused');setBars(Array(25).fill(0.04));}catch(e){}};
   const resume=async()=>{try{await recRef.current.startAsync();setPhase('rec');}catch(e){}};
-  const finish=async()=>{try{const r=recRef.current;const d=dur;await r.stopAndUnloadAsync();const uri=r.getURI();recRef.current=null;setPhase('idle');
+  const finish=async()=>{try{const r=recRef.current;if(!r)return;const d=dur;await r.stopAndUnloadAsync();const uri=r.getURI();recRef.current=null;setPhase('idle');
     if(!uri){note('تعذر حفظ التسجيل');return;}await ensureDir();const id=Date.now().toString();const file=dir+id+'.m4a';
     await FileSystem.copyAsync({from:uri,to:file});
     saveList([{id,file,createdAt:Date.now(),durationMs:d,surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,src:'rec',main:false,personId:tab,reader:readerName},...list]);
     note('تم حفظ التسجيل');}catch(e){setPhase('idle');note('تعذر حفظ التسجيل');}};
+  if(ctrl)ctrl.current={pause,resume,finish};
   const importFiles=async()=>{try{if(!validRange())return;const res=await DocumentPicker.getDocumentAsync({type:'audio/*',multiple:true,copyToCacheDirectory:true});
     if(res.canceled||!res.assets)return;await ensureDir();const added=[];
     for(const a of res.assets){const id=Date.now().toString()+Math.random().toString(36).slice(2,6);const ext=(a.name||'').split('.').pop()||'m4a';const file=dir+id+'.'+ext;
@@ -584,10 +586,13 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
+  const [recOpen,setRecOpen]=useState(false),[recPhase,setRecPhase]=useState('idle'),[recDur,setRecDur]=useState(0);
+  const recCtrl=useRef({});
+  const [myAge,setMyAge]=useState(''),[myName2,setMyName2]=useState(''),[ageInput,setAgeInput]=useState('');
   const [myName,setMyName]=useState(''),[nameInput,setNameInput]=useState('');
-  useEffect(()=>{if(!user)return;getUsername().then(n=>{setMyName(n||'');setNameInput(n||'');}).catch(()=>{});},[user]);
-  const saveMyName=async()=>{const v=nameInput.trim();if(v.length<3){note('الاسم لازم يكون ٣ أحرف على الأقل');return;}
-    try{await setUsername(v);setMyName(v);note('تم حفظ اسمك');}catch(e){note(String(e.message||e).includes('taken')?'هذا الاسم مستخدم، اختر غيره':'تعذر حفظ الاسم');}};
+  useEffect(()=>{if(!user)return;getProfile().then(p=>{setMyName(p.username||'');setNameInput(p.username||'');setMyAge(p.age?String(p.age):'');setAgeInput(p.age?String(p.age):'');}).catch(()=>{});},[user]);
+  const saveMyProfile=async()=>{const v=nameInput.trim();const age=parseInt(ageInput,10);if(v.length<3){note('الاسم لازم يكون ٣ أحرف على الأقل');return;}if(!age||age<5||age>120){note('اكتب عمراً صحيحاً');return;}
+    try{await setUsername(v,age);setMyName(v);note('تم حفظ بياناتك');}catch(e){note(String(e.message||e).includes('taken')?'هذا الاسم مستخدم، اختر غيره':'تعذر حفظ البيانات');}};
   const [recPrefill,setRecPrefill]=useState(null),[recPick,setRecPick]=useState(null),[allRecs,setAllRecs]=useState([]);
   useEffect(()=>{AsyncStorage.getItem('recs').then(v=>setAllRecs(v?JSON.parse(v):[])).catch(()=>{});},[view]);
   const [calOpen,setCalOpen]=useState(false);
@@ -948,6 +953,14 @@ function AppInner(){
         </View>
       </ScrollView>}
       {view==='account'&&<ScrollView contentContainerStyle={{padding:20,alignItems:'center',paddingBottom:28}}>
+         {user&&<View style={{marginTop:14,width:'100%',backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
+           <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>اسمك وعمرك في التطبيق</Text>
+           <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>الاسم يظهر على تسجيلاتك، ولازم يكون فريد لكل حساب</Text>
+           <TextInput value={nameInput} onChangeText={setNameInput} placeholder="مثال: أحمد_القارئ" placeholderTextColor={c.sub} autoCapitalize="none" style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right',marginTop:10}}/>
+           <TextInput value={ageInput} onChangeText={setAgeInput} placeholder="العمر" placeholderTextColor={c.sub} keyboardType="number-pad" style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right',marginTop:8}}/>
+           <Pressable onPress={saveMyProfile} style={{marginTop:10,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:11,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>حفظ</Text></Pressable>
+         </View>}
+
         {user&&user.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:110,height:110,borderRadius:55,marginTop:10}}/>:<View style={{width:110,height:110,borderRadius:55,marginTop:10,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="person" size={56} color="#F3DC8A"/></View>}
         {user?<>
           <Text style={{color:c.text,fontSize:22,fontWeight:'700',marginTop:14}}>{user.user_metadata?.full_name||'بدون اسم'}</Text>
@@ -1251,15 +1264,7 @@ function AppInner(){
           <Ionicons name="settings-outline" size={26} color={c.green}/>
         </View>
         <Pressable onPress={()=>setView('account')} style={{marginTop:20,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>حسابي</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
-        {user&&<View style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
-          <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>اسمك في التطبيق</Text>
-          <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>يظهر على تسجيلاتك، ولازم يكون فريد لكل حساب</Text>
-          <View style={{flexDirection:'row-reverse',alignItems:'center',marginTop:10}}>
-            <TextInput value={nameInput} onChangeText={setNameInput} placeholder="مثال: أحمد_القارئ" placeholderTextColor={c.sub} autoCapitalize="none" style={{flex:1,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right'}}/>
-            <Pressable onPress={saveMyName} style={{marginRight:8,backgroundColor:'#1F4D36',borderRadius:12,paddingHorizontal:14,paddingVertical:11}}><Text style={{color:'#FFFFFF'}}>حفظ</Text></Pressable>
-          </View>
-        </View>}
-        <View style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
+                <View style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
           <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>المظهر</Text>
           <View style={{flexDirection:'row-reverse',marginTop:10}}>
             {[['light','نهاري'],['dark','ليلي'],['system','النظام']].map(([k,l])=><Pressable key={k} onPress={()=>{setThemeMode(k);AsyncStorage.setItem('theme',k).catch(()=>{});saveMemo({...memo,theme:k});}} style={chipS(themeMode===k)}><Text style={{color:themeMode===k?'#FFFFFF':c.text}}>{l}</Text></Pressable>)}
@@ -1416,7 +1421,21 @@ function AppInner(){
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
       {recPick&&<RecPicker title={recPick.title} items={recPick.items} c={c} onClose={()=>setRecPick(null)}/>}
-      {view==='rec'&&<RecScreen c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'}/>}
+      <View pointerEvents={(view==='rec'||recOpen)?'auto':'none'} style={{position:'absolute',top:0,left:0,right:0,bottom:0,backgroundColor:c.bg,zIndex:60,display:(view==='rec'||recOpen)?'flex':'none'}}>
+        <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingTop:44,paddingHorizontal:16,paddingBottom:10,backgroundColor:'#1F4D36'}}>
+          <Pressable onPress={()=>{setRecOpen(false);if(view==='rec')setView('home');}} hitSlop={10}><Text style={{color:'#F3DC8A',fontSize:16}}>إغلاق</Text></Pressable>
+          <Text style={{color:'#F3DC8A',fontSize:18,fontWeight:'700'}}>التسجيل</Text>
+          <View style={{width:44}}/>
+        </View>
+        <RecScreen c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}}/>
+      </View>
+      {recPhase!=='idle'&&!(view==='rec'||recOpen)&&<View style={{position:'absolute',left:14,right:14,bottom:104,zIndex:70,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',backgroundColor:c.page,borderRadius:18,borderWidth:1.5,borderColor:c.gold,paddingVertical:10,paddingHorizontal:14}}>
+        <Pressable onPress={()=>setRecOpen(true)}><Text style={{color:c.text,fontWeight:'700'}}>{'● تسجيل '+fmtMs(recDur)}</Text></Pressable>
+        <View style={{flexDirection:'row-reverse'}}>
+          <Pressable onPress={()=>recPhase==='rec'?recCtrl.current.pause&&recCtrl.current.pause():recCtrl.current.resume&&recCtrl.current.resume()} style={{marginLeft:12}}><Ionicons name={recPhase==='rec'?'pause':'play'} size={22} color={c.green}/></Pressable>
+          <Pressable onPress={()=>recCtrl.current.finish&&recCtrl.current.finish()}><Ionicons name="stop" size={22} color="#B3261E"/></Pressable>
+        </View>
+      </View>}
       {!mush&&view!=='rec'&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&view!=='memo'&&view!=='notifs'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
@@ -1424,7 +1443,7 @@ function AppInner(){
     <View pointerEvents={show?'auto':'none'} style={{height:84+insets.bottom,opacity:show?1:0}}>
       <View style={{position:'absolute',left:12,right:12,bottom:8+insets.bottom,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
         <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="الإعدادات" ic="settings-outline"/></View>
-      <Pressable onPress={()=>setView('rec')} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:31,backgroundColor:c.band,borderWidth:3,borderColor:(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
+      <Pressable onPress={()=>{setRecPrefill(null);setRecOpen(true);}} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:31,backgroundColor:c.band,borderWidth:3,borderColor:(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
         <Ionicons name="mic" size={30} color="#fff"/></Pressable></View>
     {!!toast&&<View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
 
@@ -1500,7 +1519,7 @@ function AppInner(){
         <FlatList data={[0]} keyExtractor={()=>'k'} renderItem={()=><View><Text style={{fontFamily:'Hafs',fontSize:24,color:c.text,textAlign:'right',marginVertical:8}}>{o.t}</Text>
           <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text><Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></View>}/>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
-          <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="استمع" f={()=>{setRecPick({title:'تسجيلات الآية '+o.a,items:allRecs.filter(x=>x.surah===o.s&&o.a>=x.fromAyah&&o.a<=x.toAyah)});closeSheet();}}/><Btn l="سجّل" f={()=>{closeSheet();setRecPrefill({s:o.s,from:o.a,to:o.a});setView('rec');}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
+          <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="استمع" f={()=>{setRecPick({title:'تسجيلات الآية '+o.a,items:allRecs.filter(x=>x.surah===o.s&&o.a>=x.fromAyah&&o.a<=x.toAyah)});closeSheet();}}/><Btn l="سجّل" f={()=>{closeSheet();setRecPrefill({s:o.s,from:o.a,to:o.a});setRecOpen(true);}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
   </View>;
 }

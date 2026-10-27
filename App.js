@@ -114,9 +114,11 @@ function RecScreen({c,note,CH}){
   const cardS={backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:16,marginTop:12};
   const recRef=useRef(null);
   const [dur,setDur]=useState(0);
+  const [bars,setBars]=useState(Array(25).fill(0.04));
   const [phase,setPhase]=useState('idle');
   const [sur,setSur]=useState(1),[fromA,setFromA]=useState(1),[toA,setToA]=useState(1);
   const [pickSurah,setPickSurah]=useState(false);
+  const [people,setPeople]=useState([]),[tab,setTab]=useState(null),[newPerson,setNewPerson]=useState(''),[addingPerson,setAddingPerson]=useState(false);
   const [list,setList]=useState([]);
   const [playingId,setPlayingId]=useState(null);
   const [editId,setEditId]=useState(null),[editName,setEditName]=useState('');
@@ -126,6 +128,12 @@ function RecScreen({c,note,CH}){
   const maxA=surah?surah.v:1;
   useEffect(()=>{AsyncStorage.getItem('recs').then(v=>{if(v)setList(JSON.parse(v));}).catch(()=>{});},[]);
   useEffect(()=>()=>{try{playerRef.current&&playerRef.current.unloadAsync();}catch(e){}},[]);
+  useEffect(()=>{AsyncStorage.getItem('recPeople').then(v=>{if(v)setPeople(JSON.parse(v));}).catch(()=>{});},[]);
+  const savePeople=(n)=>{setPeople(n);AsyncStorage.setItem('recPeople',JSON.stringify(n)).catch(()=>{});};
+  const addPerson=()=>{const nm=newPerson.trim();if(!nm)return;if(people.length>=3){note('أقصى حد 3 أشخاص');return;}const p={id:Date.now().toString(),name:nm};savePeople([...people,p]);setTab(p.id);setNewPerson('');setAddingPerson(false);};
+  const removePerson=async(p)=>{for(const x of list.filter(y=>y.personId===p.id)){await FileSystem.deleteAsync(x.file,{idempotent:true}).catch(()=>{});}saveList(list.filter(y=>y.personId!==p.id));savePeople(people.filter(y=>y.id!==p.id));setTab(null);};
+  const shown=list.filter(x=>(x.personId||null)===tab);
+  const chip=(on)=>({paddingVertical:8,paddingHorizontal:14,borderRadius:14,borderWidth:1.5,borderColor:c.gold,backgroundColor:on?'#1F4D36':'transparent',marginLeft:8});
   const saveList=(next)=>{setList(next);AsyncStorage.setItem('recs',JSON.stringify(next)).catch(()=>{});};
   const ensureDir=async()=>{await FileSystem.makeDirectoryAsync(dir,{intermediates:true}).catch(()=>{});};
   const validRange=()=>{if(fromA<1||toA<fromA||toA>maxA){note('نطاق الآيات غير صحيح');return false;}return true;};
@@ -133,19 +141,19 @@ function RecScreen({c,note,CH}){
 
   const start=async()=>{try{if(!validRange())return;const perm=await Audio.requestPermissionsAsync();if(!perm.granted){note('يلزم إذن الميكروفون');return;}
     await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true});
-    const {recording}=await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY,(st)=>{setDur(st.durationMillis||0);},250);
+    const {recording}=await Audio.Recording.createAsync({...Audio.RecordingOptionsPresets.HIGH_QUALITY,isMeteringEnabled:true},(st)=>{setDur(st.durationMillis||0);if(st.isRecording){const m=typeof st.metering==='number'?st.metering:-160;const lvl=Math.max(0.04,Math.min(1,(m+55)/55));setBars(b=>[...b.slice(1),lvl]);}},80);
     recRef.current=recording;setDur(0);setPhase('rec');}catch(e){note('تعذر بدء التسجيل');}};
-  const pause=async()=>{try{await recRef.current.pauseAsync();setPhase('paused');}catch(e){}};
+  const pause=async()=>{try{await recRef.current.pauseAsync();setPhase('paused');setBars(Array(25).fill(0.04));}catch(e){}};
   const resume=async()=>{try{await recRef.current.startAsync();setPhase('rec');}catch(e){}};
   const finish=async()=>{try{const r=recRef.current;const d=dur;await r.stopAndUnloadAsync();const uri=r.getURI();recRef.current=null;setPhase('idle');
     if(!uri){note('تعذر حفظ التسجيل');return;}await ensureDir();const id=Date.now().toString();const file=dir+id+'.m4a';
     await FileSystem.copyAsync({from:uri,to:file});
-    saveList([{id,file,createdAt:Date.now(),durationMs:d,surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,src:'rec',main:false},...list]);
+    saveList([{id,file,createdAt:Date.now(),durationMs:d,surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,src:'rec',main:false,personId:tab},...list]);
     note('تم حفظ التسجيل');}catch(e){setPhase('idle');note('تعذر حفظ التسجيل');}};
   const importFiles=async()=>{try{if(!validRange())return;const res=await DocumentPicker.getDocumentAsync({type:'audio/*',multiple:true,copyToCacheDirectory:true});
     if(res.canceled||!res.assets)return;await ensureDir();const added=[];
     for(const a of res.assets){const id=Date.now().toString()+Math.random().toString(36).slice(2,6);const ext=(a.name||'').split('.').pop()||'m4a';const file=dir+id+'.'+ext;
-      await FileSystem.copyAsync({from:a.uri,to:file});added.push({id,file,createdAt:Date.now(),durationMs:0,surah:sur,fromAyah:fromA,toAyah:toA,name:a.name||surah.n,src:'import',main:false});}
+      await FileSystem.copyAsync({from:a.uri,to:file});added.push({id,file,createdAt:Date.now(),durationMs:0,surah:sur,fromAyah:fromA,toAyah:toA,name:a.name||surah.n,src:'import',main:false,personId:tab});}
     saveList([...added,...list]);note('تم رفع '+added.length+' ملف');}catch(e){note('تعذر رفع الملفات');}};
   const setMain=(x)=>saveList(list.map(y=>group(y)===group(x)?{...y,main:y.id===x.id}:y));
   const play=async(x)=>{try{if(playerRef.current){await playerRef.current.unloadAsync();playerRef.current=null;}
@@ -164,12 +172,21 @@ function RecScreen({c,note,CH}){
     </View></View>;
 
   return <ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0}} contentContainerStyle={{flexDirection:'row-reverse',paddingBottom:12}}>
+      <Pressable onPress={()=>setTab(null)} style={chip(tab===null)}><Text style={{color:tab===null?'#FFFFFF':c.text}}>أنا</Text></Pressable>
+      {people.map(p=><Pressable key={p.id} onPress={()=>setTab(p.id)} style={chip(tab===p.id)}><Text style={{color:tab===p.id?'#FFFFFF':c.text}}>{p.name}</Text></Pressable>)}
+      {people.length<3&&<Pressable onPress={()=>setAddingPerson(!addingPerson)} style={chip(false)}><Text style={{color:c.green,fontWeight:'700'}}>+ شخص</Text></Pressable>}
+    </ScrollView>
+    {addingPerson&&<View style={{...cardS,marginTop:0}}>
+      <TextInput value={newPerson} onChangeText={setNewPerson} placeholder="اسم الشخص" placeholderTextColor={c.sub} style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right'}}/>
+      <Pressable onPress={addPerson} style={{marginTop:10,backgroundColor:'#1F4D36',borderRadius:14,paddingVertical:10,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>إضافة</Text></Pressable>
+    </View>}
+    {tab!==null&&<Pressable onPress={()=>removePerson(people.find(p=>p.id===tab))} style={{alignSelf:'flex-end',marginTop:4}}><Text style={{color:'#B3261E',fontSize:13}}>حذف هذا الشخص وتسجيلاته</Text></Pressable>}
     <View style={{...cardS}}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>النطاق</Text>
-      <Pressable onPress={()=>setPickSurah(!pickSurah)} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:10,paddingHorizontal:12,flexDirection:'row-reverse',justifyContent:'space-between'}}>
-        <Text style={{color:c.text}}>{surah?surah.n:''}</Text><Text style={{color:c.sub}}>{pickSurah?'إغلاق':'تغيير'}</Text>
+      <Pressable onPress={()=>setPickSurah(true)} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:10,paddingHorizontal:12,flexDirection:'row-reverse',justifyContent:'space-between'}}>
+        <Text style={{color:c.text}}>{surah?surah.n:''}</Text><Text style={{color:c.sub}}>تغيير</Text>
       </Pressable>
-      {pickSurah&&<ScrollView style={{maxHeight:220,marginTop:8}}>{CH.map(x=><Pressable key={x.id} onPress={()=>{setSur(x.id);setFromA(1);setToA(1);setPickSurah(false);}} style={{paddingVertical:8,borderBottomWidth:0.5,borderColor:c.gold}}><Text style={{color:sur===x.id?c.green:c.text,fontWeight:sur===x.id?'700':'400',textAlign:'right'}}>{x.id+'. '+x.n}</Text></Pressable>)}</ScrollView>}
       {stepper('من آية',fromA,(v)=>{setFromA(v);if(toA<v)setToA(v);},1,maxA)}
       {stepper('إلى آية',toA,(v)=>setToA(Math.max(v,fromA)),1,maxA)}
     </View>
@@ -177,6 +194,11 @@ function RecScreen({c,note,CH}){
     <View style={{...cardS,marginTop:14,alignItems:'center'}}>
       <Text style={{color:c.text,fontSize:28,fontWeight:'700'}}>{fmtMs(dur)}</Text>
       <Text style={{color:c.sub,marginTop:4}}>{phase==='rec'?'جاري التسجيل':phase==='paused'?'متوقف مؤقتاً':'جاهز'}</Text>
+      <View style={{width:220,height:220,borderRadius:110,borderWidth:2,borderColor:c.gold,backgroundColor:c.bg,alignItems:'center',justifyContent:'center',marginTop:14,overflow:'hidden'}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',height:120}}>
+          {bars.map((v,i)=><View key={i} style={{width:4,marginHorizontal:1.5,height:Math.max(4,Math.round(v*120)),borderRadius:2,backgroundColor:phase==='rec'?c.green:c.sub,opacity:phase==='idle'?0.35:1}}/>)}
+        </View>
+      </View>
       <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'center',marginTop:16}}>
         {phase==='idle'&&<Pressable onPress={start} style={{width:74,height:74,borderRadius:37,backgroundColor:'#1F4D36',alignItems:'center',justifyContent:'center'}}><Ionicons name="mic" size={30} color="#F3DC8A"/></Pressable>}
         {phase!=='idle'&&<>
@@ -188,8 +210,8 @@ function RecScreen({c,note,CH}){
     </View>
 
     <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right',marginTop:22}}>تسجيلاتي</Text>
-    {list.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>ما عندك تسجيلات بعد</Text>}
-    {list.map(x=><View key={x.id} style={{...cardS,marginTop:10}}>
+    {shown.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا يوجد تسجيلات</Text>}
+    {shown.map(x=><View key={x.id} style={{...cardS,marginTop:10}}>
       <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
         <Pressable onPress={()=>setMain(x)} style={{flexDirection:'row-reverse',alignItems:'center'}}>
           <View style={{width:22,height:22,borderRadius:11,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}>{x.main&&<View style={{width:10,height:10,borderRadius:5,backgroundColor:c.green}}/>}</View>
@@ -207,6 +229,14 @@ function RecScreen({c,note,CH}){
         <Pressable onPress={()=>removeRec(x)}><Text style={{color:'#B3261E',fontSize:13}}>حذف</Text></Pressable>
       </View>
     </View>)}
+  <Modal visible={pickSurah} transparent animationType="fade" onRequestClose={()=>setPickSurah(false)}>
+    <Pressable style={{flex:1,backgroundColor:'rgba(0,0,0,0.5)',justifyContent:'center',padding:24}} onPress={()=>setPickSurah(false)}>
+      <Pressable onPress={()=>{}} style={{backgroundColor:c.page,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:14,maxHeight:'80%'}}>
+        <Text style={{color:c.text,fontWeight:'700',textAlign:'right',marginBottom:8}}>اختر السورة</Text>
+        <ScrollView>{CH.map(x=><Pressable key={x.id} onPress={()=>{setSur(x.id);setFromA(1);setToA(1);setPickSurah(false);}} style={{paddingVertical:10,borderBottomWidth:0.5,borderColor:c.gold}}><Text style={{color:sur===x.id?c.green:c.text,fontWeight:sur===x.id?'700':'400',textAlign:'right'}}>{x.id+'. '+x.n}</Text></Pressable>)}</ScrollView>
+      </Pressable>
+    </Pressable>
+  </Modal>
   </ScrollView>;}
 
 function Pg({p,w,h,sel,onTap,c}){

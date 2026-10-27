@@ -33,6 +33,7 @@ PAGES.forEach((pg,i)=>pg.forEach(l=>l.k==='a'&&l.w.forEach(([t,s,a])=>{
   const k=s+':'+a;let o=AY.get(k);if(!o){o={s,a,p:i+1,t:''};AY.set(k,o);}
   if(!MARK.test(t))o.t+=(o.t?' ':'')+t;})));
 const AYL=[...AY.values()];
+const recPagesOf=(x)=>{const out=new Set();AYL.forEach(y=>{if(y.s===x.surah&&y.a>=x.fromAyah&&y.a<=x.toAyah)out.add(y.p);});return [...out];};
 const MAXE=[12.44, 15.14, 17.2, 18.17, 16.61, 19.5, 18.64, 17.6, 16.87, 18.23, 17.35, 16.77, 17.08, 17.11, 16.68, 16.63, 17.35, 17.12, 19.5, 18.33, 17.29, 17.85, 17.47, 17.01, 17.08, 17.64, 20.41, 16.62, 17.82, 20.23, 16.19, 15.93, 17.7, 16.47, 17.99, 19.56, 19.41, 18.17, 17.18, 16.12, 15.83, 17.66, 16.8, 16.75, 16.2, 14.53, 17.24, 17.21, 17.18, 19.25, 17.94, 17.72, 17.43, 18.26, 17.45, 18.44, 18.1, 17.64, 17.94, 17.6, 17.32, 18.69, 18.24, 17.72, 17.89, 17.3, 15.96, 17.31, 13.59, 17.62, 18.2, 17.39, 18.61, 16.31, 17.16, 16.45, 20.14, 17.5, 14.91, 16.33, 14.6, 16.04, 16.19, 16.46, 16.9, 17.66, 20.44, 15.95, 17.86, 19.99, 17.58, 17.91, 16.14, 18.85, 15.88, 16.67, 16.03, 16.38, 16.67, 18.3, 17.3, 17.79, 18.5, 17.47, 16.93, 18.19, 19.64, 17.51, 16.84, 15.37, 17.66, 16.44, 15.85, 16.83, 15.96, 19.71, 19.82, 19.82, 17.17, 16.5, 15.08, 17.17, 19.94, 18.58, 18.05, 17.42, 20.2, 18.48, 17.96, 20.36, 18.56, 18.63, 17.81, 17.94, 19.49, 17.11, 16.77, 17.61, 18.74, 17.85, 18.0, 17.86, 18.25, 17.59, 14.39, 16.54, 16.92, 16.95, 17.4, 19.59, 17.4, 19.68, 18.06, 18.62, 18.69, 21.34, 17.55, 17.98, 16.55, 15.67, 15.78, 18.06, 17.08, 16.82, 18.01, 17.15, 17.5, 17.27, 18.28, 16.1, 15.65, 18.77, 17.08, 19.68, 17.83, 17.58, 16.87, 16.89, 17.18, 16.34, 15.5, 16.85, 17.41, 17.78, 17.03, 18.38, 17.2, 15.62, 19.29, 16.48, 15.77, 15.21, 16.51, 16.59, 14.79, 16.83, 16.57, 16.54, 18.16, 18.27, 17.15, 16.92, 18.59, 17.13, 17.09, 17.71, 16.09, 18.63, 16.78, 16.29, 18.77, 17.9, 19.52, 19.17, 18.32, 15.41, 18.84, 18.03, 19.11, 18.52, 18.57, 17.67, 18.05, 18.16, 18.24, 17.42, 18.98, 19.0, 17.18, 19.09, 17.83, 17.73, 17.2, 17.4, 17.26, 18.85, 17.28, 17.53, 19.83, 17.17, 19.04, 18.08, 17.59, 15.89, 17.91, 18.18, 17.74, 16.97, 19.02, 17.69, 20.14, 21.1, 18.85, 18.13, 15.4, 17.78, 17.61, 17.03, 17.75, 17.77, 16.59, 17.32, 18.8, 18.39, 18.01, 18.51, 17.93, 15.18, 17.08, 17.37, 17.5, 18.43, 18.77, 19.06, 17.13, 16.98, 17.28, 17.33, 16.4, 18.48, 17.46, 18.1, 19.29, 17.52, 18.42, 19.9, 18.62, 17.5, 18.65, 19.17, 17.97, 17.75, 19.13, 17.08, 16.98, 16.96, 18.62, 18.95, 18.34, 18.76, 18.37, 18.64, 19.84, 20.57, 16.24, 16.77, 19.11, 18.92, 19.27, 18.68, 16.83, 17.55, 18.19, 18.63, 17.82, 18.83, 19.17, 18.0, 18.62, 17.56, 18.92, 16.08, 18.78, 17.31, 16.26, 19.32, 17.26, 17.63, 15.84, 14.57, 18.01, 16.73, 19.1, 17.38, 16.01, 18.42, 17.82, 17.03, 15.68, 18.67, 17.12, 16.87, 19.08, 19.72, 19.93, 18.55, 17.84, 17.26, 17.83, 19.68, 18.85, 18.99, 17.79, 18.86, 20.86, 19.64, 19.96, 17.07, 18.09, 17.21, 16.67, 17.91, 16.32, 18.91, 16.93, 16.46, 19.55, 18.91, 19.16, 17.88, 19.75, 18.3, 18.24, 18.95, 18.95, 18.38, 20.64, 18.14, 18.32, 20.33, 16.77, 16.96, 19.04, 18.45, 18.78, 16.63, 18.93, 16.53, 16.79, 16.65, 17.6, 18.68, 17.54, 18.01, 17.9, 17.4, 17.43, 16.11, 16.31, 16.16, 15.79, 16.57, 17.87, 17.01, 18.57, 16.82, 17.19, 17.91, 18.86, 17.17, 18.55, 18.77, 18.59, 17.49, 18.78, 17.45, 17.26, 17.35, 18.8, 18.04, 17.66, 16.64, 18.54, 16.95, 17.58, 18.36, 18.67, 17.65, 18.09, 17.18, 17.78, 18.32, 18.73, 19.67, 18.86, 17.45, 18.23, 16.74, 18.85, 17.23, 17.62, 17.49, 17.9, 18.01, 17.1, 19.97, 19.77, 18.3, 18.79, 17.17, 17.96, 19.62, 20.21, 20.12, 20.48, 18.84, 19.74, 19.95, 18.48, 19.54, 18.12, 16.77, 18.0, 17.56, 17.93, 16.74, 17.58, 18.08, 16.49, 18.36, 16.51, 16.66, 15.66, 16.65, 16.82, 16.8, 18.51, 17.89, 19.51, 17.07, 18.62, 17.37, 18.03, 17.68, 16.53, 19.39, 19.89, 17.78, 18.58, 17.43, 18.06, 18.55, 17.23, 17.16, 19.43, 17.71, 18.73, 16.83, 20.36, 17.72, 20.56, 19.94, 19.38, 19.71, 18.48, 18.07, 20.46, 19.77, 16.85, 17.94, 19.08, 18.93, 18.68, 18.02, 18.82, 19.86, 18.53, 18.89, 20.36, 18.87, 19.24, 19.17, 19.15, 19.35, 19.17, 19.43, 19.18, 18.91, 19.17, 19.45, 16.98, 19.12, 18.97, 19.14, 19.84, 19.86, 19.23, 19.04, 19.98, 17.57, 17.71, 18.69, 19.24, 21.09, 17.95, 18.4, 17.46, 16.78, 19.2, 20.07, 18.36, 21.57, 18.44, 18.28, 16.86, 19.86, 17.05, 18.25, 20.1, 19.5, 17.11, 20.19, 19.15, 19.12, 21.53, 21.24, 20.7, 20.64, 20.26, 21.94, 19.32, 19.6, 18.85, 19.58, 20.63, 21.54, 21.62, 21.55, 21.53, 18.47, 19.0, 20.35, 19.34, 20.26, 21.69, 20.06, 19.62, 20.71, 19.24, 19.06, 21.35, 19.09, 19.18, 19.64, 20.3, 18.96, 22.27, 18.22, 18.74, 16.72, 17.88, 14.67, 16.35, 14.24];
 const NAMES={khatma:'ختمتي',voice:'قرآني بصوتي',home:'الرئيسية',rec:'التسجيل',com:'المجتمعات',more:'المزيد',s:'البحث',b:'علاماتي المرجعية',streak:'الستريك'};
 const MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
@@ -110,18 +111,31 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
 
 // ---- شاشة التسجيل: نطاق، تسجيل، رفع، تسجيلاتي ----
 function fmtMs(ms){const t=Math.floor((ms||0)/1000);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
-function RecScreen({c,note,CH}){
+function RecScreen({c,note,CH,prefill}){
   const cardS={backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:16,marginTop:12};
   const recRef=useRef(null);
   const [dur,setDur]=useState(0);
   const [bars,setBars]=useState(Array(25).fill(0.04));
   const [phase,setPhase]=useState('idle');
-  const [sur,setSur]=useState(1),[fromA,setFromA]=useState(1),[toA,setToA]=useState(1);
+  const [sur,setSur]=useState(prefill?prefill.s:1),[fromA,setFromA]=useState(prefill?prefill.from:1),[toA,setToA]=useState(prefill?prefill.to:1);
   const [pickSurah,setPickSurah]=useState(false);
   const [people,setPeople]=useState([]),[tab,setTab]=useState(null),[newPerson,setNewPerson]=useState(''),[addingPerson,setAddingPerson]=useState(false);
   const [list,setList]=useState([]);
   const [playingId,setPlayingId]=useState(null);
   const [editId,setEditId]=useState(null),[editName,setEditName]=useState('');
+  const [rgId,setRgId]=useState(null),[rgSur,setRgSur]=useState(1),[rgFrom,setRgFrom]=useState(1),[rgTo,setRgTo]=useState(1),[rgPick,setRgPick]=useState(false);
+  const rgMax=CH[rgSur-1]?CH[rgSur-1].v:1;
+  const openRange=(x)=>{setRgId(x.id);setRgSur(x.surah);setRgFrom(x.fromAyah);setRgTo(x.toAyah);};
+  const saveRange=(x)=>{const from=Math.max(1,Math.min(rgFrom,rgMax)),to=Math.max(from,Math.min(rgTo,rgMax));
+    const oldAuto=CH[x.surah-1].n+' '+x.fromAyah+' - '+x.toAyah;const newAuto=CH[rgSur-1].n+' '+from+' - '+to;
+    saveList(list.map(y=>y.id===x.id?{...y,surah:rgSur,fromAyah:from,toAyah:to,name:y.name===oldAuto?newAuto:y.name}:y));setRgId(null);note('تم تعديل النطاق');};
+  const rgStepper=(label,val,set,mn,mx)=><View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:8}}>
+    <Text style={{color:c.text}}>{label}</Text>
+    <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+      <Pressable onPress={()=>set(Math.min(mx,val+1))} style={{width:28,height:28,borderRadius:14,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:17}}>+</Text></Pressable>
+      <Text style={{color:c.text,fontSize:16,marginHorizontal:10,minWidth:26,textAlign:'center'}}>{val}</Text>
+      <Pressable onPress={()=>set(Math.max(mn,val-1))} style={{width:28,height:28,borderRadius:14,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:17}}>−</Text></Pressable>
+    </View></View>;
   const playerRef=useRef(null);
   const dir=FileSystem.documentDirectory+'recordings/';
   const surah=CH[sur-1];
@@ -132,7 +146,7 @@ function RecScreen({c,note,CH}){
   const savePeople=(n)=>{setPeople(n);AsyncStorage.setItem('recPeople',JSON.stringify(n)).catch(()=>{});};
   const addPerson=()=>{const nm=newPerson.trim();if(!nm)return;if(people.length>=3){note('أقصى حد 3 أشخاص');return;}const p={id:Date.now().toString(),name:nm};savePeople([...people,p]);setTab(p.id);setNewPerson('');setAddingPerson(false);};
   const removePerson=async(p)=>{for(const x of list.filter(y=>y.personId===p.id)){await FileSystem.deleteAsync(x.file,{idempotent:true}).catch(()=>{});}saveList(list.filter(y=>y.personId!==p.id));savePeople(people.filter(y=>y.id!==p.id));setTab(null);};
-  const shown=list.filter(x=>(x.personId||null)===tab);
+  const shown=list.filter(x=>(x.personId||null)===tab).sort((a,b)=>(a.surah-b.surah)||(a.fromAyah-b.fromAyah)||(b.createdAt-a.createdAt));
   const chip=(on)=>({paddingVertical:8,paddingHorizontal:14,borderRadius:14,borderWidth:1.5,borderColor:c.gold,backgroundColor:on?'#1F4D36':'transparent',marginLeft:8});
   const saveList=(next)=>{setList(next);AsyncStorage.setItem('recs',JSON.stringify(next)).catch(()=>{});};
   const ensureDir=async()=>{await FileSystem.makeDirectoryAsync(dir,{intermediates:true}).catch(()=>{});};
@@ -226,8 +240,20 @@ function RecScreen({c,note,CH}){
       <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:2}}>{new Date(x.createdAt).toLocaleDateString('ar')+(x.durationMs?' • '+fmtMs(x.durationMs):'')}</Text>
       <View style={{flexDirection:'row-reverse',marginTop:8}}>
         <Pressable onPress={()=>{setEditId(x.id);setEditName(x.name);}} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>تغيير الاسم</Text></Pressable>
+        <Pressable onPress={()=>openRange(x)} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>تعديل النطاق</Text></Pressable>
         <Pressable onPress={()=>removeRec(x)}><Text style={{color:'#B3261E',fontSize:13}}>حذف</Text></Pressable>
       </View>
+      {rgId===x.id&&<View style={{marginTop:10,borderTopWidth:0.5,borderColor:c.gold,paddingTop:8}}>
+        <Pressable onPress={()=>setRgPick(true)} style={{marginTop:6,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:8,paddingHorizontal:12,flexDirection:'row-reverse',justifyContent:'space-between'}}>
+          <Text style={{color:c.text}}>{CH[rgSur-1].n}</Text><Text style={{color:c.sub}}>تغيير السورة</Text>
+        </Pressable>
+        {rgStepper('من آية',rgFrom,(v)=>{setRgFrom(v);if(rgTo<v)setRgTo(v);},1,rgMax)}
+        {rgStepper('إلى آية',rgTo,(v)=>setRgTo(Math.max(v,rgFrom)),1,rgMax)}
+        <View style={{flexDirection:'row-reverse',marginTop:10}}>
+          <Pressable onPress={()=>setRgId(null)} style={{flex:1,marginLeft:6,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:c.text}}>إلغاء</Text></Pressable>
+          <Pressable onPress={()=>saveRange(x)} style={{flex:1,marginRight:6,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>حفظ النطاق</Text></Pressable>
+        </View>
+      </View>}
     </View>)}
   <Modal visible={pickSurah} transparent animationType="fade" onRequestClose={()=>setPickSurah(false)}>
     <Pressable style={{flex:1,backgroundColor:'rgba(0,0,0,0.5)',justifyContent:'center',padding:24}} onPress={()=>setPickSurah(false)}>
@@ -237,7 +263,44 @@ function RecScreen({c,note,CH}){
       </Pressable>
     </Pressable>
   </Modal>
+  <Modal visible={rgPick} transparent animationType="fade" onRequestClose={()=>setRgPick(false)}>
+    <Pressable style={{flex:1,backgroundColor:'rgba(0,0,0,0.5)',justifyContent:'center',padding:24}} onPress={()=>setRgPick(false)}>
+      <Pressable onPress={()=>{}} style={{backgroundColor:c.page,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:14,maxHeight:'80%'}}>
+        <Text style={{color:c.text,fontWeight:'700',textAlign:'right',marginBottom:8}}>اختر السورة</Text>
+        <ScrollView>{CH.map(x=><Pressable key={x.id} onPress={()=>{setRgSur(x.id);setRgFrom(1);setRgTo(1);setRgPick(false);}} style={{paddingVertical:10,borderBottomWidth:0.5,borderColor:c.gold}}><Text style={{color:rgSur===x.id?c.green:c.text,fontWeight:rgSur===x.id?'700':'400',textAlign:'right'}}>{x.id+'. '+x.n}</Text></Pressable>)}</ScrollView>
+      </Pressable>
+    </Pressable>
+  </Modal>
   </ScrollView>;}
+
+// ---- اختيار تسجيل لآية من المصحف ----
+function RecPicker({title,items,c,onClose}){
+  const list=[...items].sort((a,b)=>(a.fromAyah-b.fromAyah)||(b.main?1:0)-(a.main?1:0)||(b.createdAt-a.createdAt));
+  const [playing,setPlaying]=useState(null);
+  const sref=useRef(null);
+  useEffect(()=>()=>{try{sref.current&&sref.current.unloadAsync();}catch(e){}},[]);
+  const play=async(x)=>{try{if(sref.current){await sref.current.unloadAsync();sref.current=null;}
+    const {sound}=await Audio.Sound.createAsync({uri:x.file});sref.current=sound;
+    sound.setOnPlaybackStatusUpdate((st)=>{if(st.didJustFinish)setPlaying(null);});await sound.playAsync();setPlaying(x.id);}catch(e){}};
+  const stop=async()=>{try{if(sref.current)await sref.current.stopAsync();}catch(e){}setPlaying(null);};
+  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Pressable style={{flex:1,backgroundColor:'rgba(0,0,0,0.5)',justifyContent:'center',padding:24}} onPress={onClose}>
+      <Pressable onPress={()=>{}} style={{backgroundColor:c.page,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,maxHeight:'80%'}}>
+        <Text style={{color:c.text,fontWeight:'700',textAlign:'right',fontSize:16}}>{title}</Text>
+        <ScrollView style={{marginTop:10}}>
+          {list.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا توجد تسجيلات لهذه الآية</Text>}
+          {list.map(x=><View key={x.id} style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingVertical:10,borderBottomWidth:0.5,borderColor:c.gold}}>
+            <Pressable onPress={()=>playing===x.id?stop():play(x)}><Ionicons name={playing===x.id?'stop-circle-outline':'play-circle-outline'} size={36} color={c.green}/></Pressable>
+            <View style={{flex:1,marginRight:10}}>
+              <Text style={{color:c.text,textAlign:'right',fontWeight:'700'}}>{x.name}{x.main?'  ★':''}</Text>
+              <Text style={{color:c.sub,textAlign:'right',fontSize:12}}>{'من آية '+x.fromAyah+' إلى '+x.toAyah}</Text>
+            </View>
+          </View>)}
+        </ScrollView>
+        <Pressable onPress={onClose} style={{marginTop:12,alignItems:'center',paddingVertical:8}}><Text style={{color:c.green,fontWeight:'700'}}>إغلاق</Text></Pressable>
+      </Pressable>
+    </Pressable>
+  </Modal>;}
 
 function Pg({p,w,h,sel,onTap,c}){
   const [fontReady,setFontReady]=useState(false);
@@ -521,6 +584,8 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
+  const [recPrefill,setRecPrefill]=useState(null),[recPick,setRecPick]=useState(null),[allRecs,setAllRecs]=useState([]);
+  useEffect(()=>{AsyncStorage.getItem('recs').then(v=>setAllRecs(v?JSON.parse(v):[])).catch(()=>{});},[view]);
   const [calOpen,setCalOpen]=useState(false);
   const REM_ID='memo-reminder';
   const scheduleMemoReminder=async(r)=>{try{await Notifications.cancelScheduledNotificationAsync(REM_ID).catch(()=>{});if(!r||!r.enabled)return true;
@@ -1338,7 +1403,8 @@ function AppInner(){
         {todayLog.length>0&&<View style={{marginTop:24}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>قرأت اليوم</Text>{todayLog.map((x,i)=><Text key={i} style={{color:c.sub,textAlign:'right',marginTop:6}}>{'من صفحة '+x.from+' إلى '+x.to}</Text>)}</View>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
-      {view==='rec'&&<RecScreen c={c} note={note} CH={CH}/>}
+      {recPick&&<RecPicker title={recPick.title} items={recPick.items} c={c} onClose={()=>setRecPick(null)}/>}
+      {view==='rec'&&<RecScreen c={c} note={note} CH={CH} prefill={recPrefill}/>}
       {!mush&&view!=='rec'&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&view!=='memo'&&view!=='notifs'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
@@ -1382,14 +1448,24 @@ function AppInner(){
         <FlatList data={pick==='juz'?META.j:CH} keyExtractor={y=>''+(y.n&&pick==='juz'?y.n:y.id)} renderItem={({item})=>
           <Pressable onPress={()=>{setPick(null);go(item.p);}} style={{flexDirection:'row-reverse',justifyContent:'space-between',padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
             <Text style={{color:c.text,fontSize:17}}>{pick==='juz'?'الجزء '+item.n:item.id+'. '+item.n}</Text>
-            <Text style={{color:c.sub}}>{pick==='juz'?CH[item.s-1].n+' · آية '+item.a+' · ص '+item.p:item.v+' آية · ص '+item.p}</Text></Pressable>}/></View></Modal>
+            <Text style={{color:c.sub}}>{pick==='juz'?CH[item.s-1].n+' · آية '+item.a+' · ص '+item.p:item.v+' آية · ص '+item.p}</Text>
+            {pick==='surah'&&allRecs.some(x=>x.surah===item.id)&&<Pressable hitSlop={10} onPress={()=>setRecPick({title:'تسجيلات سورة '+item.n,items:allRecs.filter(x=>x.surah===item.id)})}><Ionicons name="play-circle-outline" size={28} color={c.green}/></Pressable>}
+          </Pressable>}/></View></Modal>
 
     <Modal visible={pick==='page'} transparent animationType="fade" onRequestClose={()=>setPick(null)}>
       <Pressable style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.4)',justifyContent:'center',padding:30}]} onPress={()=>setPick(null)}>
         <Pressable style={{backgroundColor:c.page,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:16}}>
           <Text style={{color:c.text,textAlign:'right',fontSize:16}}>الانتقال إلى صفحة (1 – 604)</Text>
           <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" autoFocus style={{marginVertical:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'center',fontSize:20}}/>
-          <Btn l="انتقال" f={()=>{const n=parseInt(pin,10);if(n>=1&&n<=604){setPick(null);go(n);}else note('أدخل رقماً من 1 إلى 604');}}/></Pressable></Pressable></Modal>
+          <Btn l="انتقال" f={()=>{const n=parseInt(pin,10);if(n>=1&&n<=604){setPick(null);go(n);}else note('أدخل رقماً من 1 إلى 604');}}/>
+          {allRecs.length>0&&<Text style={{color:c.text,textAlign:'right',fontSize:15,marginTop:14,marginBottom:6}}>الصفحات المسجّلة</Text>}
+          <ScrollView style={{maxHeight:260}}>
+            {Array.from(new Set(allRecs.flatMap(recPagesOf))).sort((a,b)=>a-b).map(pg=><View key={pg} style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingVertical:8,borderBottomWidth:0.5,borderColor:c.sub}}>
+              <Pressable onPress={()=>{setPick(null);go(pg);}}><Text style={{color:c.text,fontSize:16}}>{'صفحة '+pg}</Text></Pressable>
+              <Pressable hitSlop={10} onPress={()=>setRecPick({title:'تسجيلات صفحة '+pg,items:allRecs.filter(x=>recPagesOf(x).includes(pg))})}><Ionicons name="play-circle-outline" size={28} color={c.green}/></Pressable>
+            </View>)}
+          </ScrollView>
+        </Pressable></Pressable></Modal>
 
     <Modal visible={!!choice} transparent animationType="fade" onRequestClose={()=>setChoice(null)}>
       <Pressable onPress={()=>setChoice(null)} style={{flex:1,backgroundColor:'#0007',justifyContent:'center',padding:30}}>
@@ -1412,7 +1488,7 @@ function AppInner(){
         <FlatList data={[0]} keyExtractor={()=>'k'} renderItem={()=><View><Text style={{fontFamily:'Hafs',fontSize:24,color:c.text,textAlign:'right',marginVertical:8}}>{o.t}</Text>
           <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text><Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></View>}/>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
-          <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
+          <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="استمع" f={()=>{setRecPick({title:'تسجيلات الآية '+o.a,items:allRecs.filter(x=>x.surah===o.s&&o.a>=x.fromAyah&&o.a<=x.toAyah)});closeSheet();}}/><Btn l="سجّل" f={()=>{closeSheet();setRecPrefill({s:o.s,from:o.a,to:o.a});setView('rec');}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
   </View>;
 }

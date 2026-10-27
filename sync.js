@@ -93,14 +93,14 @@ export async function pushMemo(memo) {
   if (error) throw error;
 }
 
-// ---- الاسم والعمر (الاسم فريد لكل حساب) ----
+// ---- الاسم وتاريخ الميلاد (الاسم فريد لكل حساب) ----
 export async function getProfile() {
   const {data: {user}} = await supabase.auth.getUser();
-  if (!user) return {username: null, age: null};
-  const {data} = await supabase.from('profiles').select('username,age').eq('id', user.id).maybeSingle();
-  return {username: data?.username || null, age: data?.age || null};
+  if (!user) return {username: null, birth: null};
+  const {data} = await supabase.from('profiles').select('username,birth_date').eq('id', user.id).maybeSingle();
+  return {username: data?.username || null, birth: data?.birth_date || null};
 }
-export async function setUsername(name, age) {
-  const {error} = await supabase.rpc('set_username', {p_name: name, p_age: age});
+export async function setUsername(name, birth) {
+  const {error} = await supabase.rpc('set_username', {p_name: name, p_birth: birth});
   if (error) throw error;
 }

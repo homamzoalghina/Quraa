@@ -92,3 +92,15 @@ export async function pushMemo(memo) {
   const {error} = await supabase.from('memo_state').upsert({user_id: user.id, data: memo, updated_at: new Date().toISOString()});
   if (error) throw error;
 }
+
+// ---- اسم المستخدم (فريد لكل حساب) ----
+export async function getUsername() {
+  const {data: {user}} = await supabase.auth.getUser();
+  if (!user) return null;
+  const {data} = await supabase.from('profiles').select('username').eq('id', user.id).maybeSingle();
+  return data?.username || null;
+}
+export async function setUsername(name) {
+  const {error} = await supabase.rpc('set_username', {p_name: name});
+  if (error) throw error;
+}

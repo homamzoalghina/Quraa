@@ -15,7 +15,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
-import {pullAll,pushAll,pullMemo,pushMemo} from './sync';
+import {pullAll,pushAll,pullMemo,pushMemo,getUsername,setUsername} from './sync';
 import * as CM from './communities';
 import PAGES from './pages.json';
 import META from './chapters.json';
@@ -111,7 +111,7 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
 
 // ---- شاشة التسجيل: نطاق، تسجيل، رفع، تسجيلاتي ----
 function fmtMs(ms){const t=Math.floor((ms||0)/1000);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
-function RecScreen({c,note,CH,prefill}){
+function RecScreen({c,note,CH,prefill,readerName}){
   const cardS={backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:16,marginTop:12};
   const recRef=useRef(null);
   const [dur,setDur]=useState(0);
@@ -162,12 +162,12 @@ function RecScreen({c,note,CH,prefill}){
   const finish=async()=>{try{const r=recRef.current;const d=dur;await r.stopAndUnloadAsync();const uri=r.getURI();recRef.current=null;setPhase('idle');
     if(!uri){note('تعذر حفظ التسجيل');return;}await ensureDir();const id=Date.now().toString();const file=dir+id+'.m4a';
     await FileSystem.copyAsync({from:uri,to:file});
-    saveList([{id,file,createdAt:Date.now(),durationMs:d,surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,src:'rec',main:false,personId:tab},...list]);
+    saveList([{id,file,createdAt:Date.now(),durationMs:d,surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,src:'rec',main:false,personId:tab,reader:readerName},...list]);
     note('تم حفظ التسجيل');}catch(e){setPhase('idle');note('تعذر حفظ التسجيل');}};
   const importFiles=async()=>{try{if(!validRange())return;const res=await DocumentPicker.getDocumentAsync({type:'audio/*',multiple:true,copyToCacheDirectory:true});
     if(res.canceled||!res.assets)return;await ensureDir();const added=[];
     for(const a of res.assets){const id=Date.now().toString()+Math.random().toString(36).slice(2,6);const ext=(a.name||'').split('.').pop()||'m4a';const file=dir+id+'.'+ext;
-      await FileSystem.copyAsync({from:a.uri,to:file});added.push({id,file,createdAt:Date.now(),durationMs:0,surah:sur,fromAyah:fromA,toAyah:toA,name:a.name||surah.n,src:'import',main:false,personId:tab});}
+      await FileSystem.copyAsync({from:a.uri,to:file});added.push({id,file,createdAt:Date.now(),durationMs:0,surah:sur,fromAyah:fromA,toAyah:toA,name:a.name||surah.n,src:'import',main:false,personId:tab,reader:readerName});}
     saveList([...added,...list]);note('تم رفع '+added.length+' ملف');}catch(e){note('تعذر رفع الملفات');}};
   const setMain=(x)=>saveList(list.map(y=>group(y)===group(x)?{...y,main:y.id===x.id}:y));
   const play=async(x)=>{try{if(playerRef.current){await playerRef.current.unloadAsync();playerRef.current=null;}
@@ -293,7 +293,7 @@ function RecPicker({title,items,c,onClose}){
             <Pressable onPress={()=>playing===x.id?stop():play(x)}><Ionicons name={playing===x.id?'stop-circle-outline':'play-circle-outline'} size={36} color={c.green}/></Pressable>
             <View style={{flex:1,marginRight:10}}>
               <Text style={{color:c.text,textAlign:'right',fontWeight:'700'}}>{x.name}{x.main?'  ★':''}</Text>
-              <Text style={{color:c.sub,textAlign:'right',fontSize:12}}>{'من آية '+x.fromAyah+' إلى '+x.toAyah}</Text>
+              <Text style={{color:c.sub,textAlign:'right',fontSize:12}}>{'القارئ: '+(x.reader||'أنا')+'  •  من آية '+x.fromAyah+' إلى '+x.toAyah}</Text>
             </View>
           </View>)}
         </ScrollView>
@@ -584,6 +584,10 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
+  const [myName,setMyName]=useState(''),[nameInput,setNameInput]=useState('');
+  useEffect(()=>{if(!user)return;getUsername().then(n=>{setMyName(n||'');setNameInput(n||'');}).catch(()=>{});},[user]);
+  const saveMyName=async()=>{const v=nameInput.trim();if(v.length<3){note('الاسم لازم يكون ٣ أحرف على الأقل');return;}
+    try{await setUsername(v);setMyName(v);note('تم حفظ اسمك');}catch(e){note(String(e.message||e).includes('taken')?'هذا الاسم مستخدم، اختر غيره':'تعذر حفظ الاسم');}};
   const [recPrefill,setRecPrefill]=useState(null),[recPick,setRecPick]=useState(null),[allRecs,setAllRecs]=useState([]);
   useEffect(()=>{AsyncStorage.getItem('recs').then(v=>setAllRecs(v?JSON.parse(v):[])).catch(()=>{});},[view]);
   const [calOpen,setCalOpen]=useState(false);
@@ -1247,6 +1251,14 @@ function AppInner(){
           <Ionicons name="settings-outline" size={26} color={c.green}/>
         </View>
         <Pressable onPress={()=>setView('account')} style={{marginTop:20,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>حسابي</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
+        {user&&<View style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
+          <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>اسمك في التطبيق</Text>
+          <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>يظهر على تسجيلاتك، ولازم يكون فريد لكل حساب</Text>
+          <View style={{flexDirection:'row-reverse',alignItems:'center',marginTop:10}}>
+            <TextInput value={nameInput} onChangeText={setNameInput} placeholder="مثال: أحمد_القارئ" placeholderTextColor={c.sub} autoCapitalize="none" style={{flex:1,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right'}}/>
+            <Pressable onPress={saveMyName} style={{marginRight:8,backgroundColor:'#1F4D36',borderRadius:12,paddingHorizontal:14,paddingVertical:11}}><Text style={{color:'#FFFFFF'}}>حفظ</Text></Pressable>
+          </View>
+        </View>}
         <View style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
           <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>المظهر</Text>
           <View style={{flexDirection:'row-reverse',marginTop:10}}>
@@ -1404,7 +1416,7 @@ function AppInner(){
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
       {recPick&&<RecPicker title={recPick.title} items={recPick.items} c={c} onClose={()=>setRecPick(null)}/>}
-      {view==='rec'&&<RecScreen c={c} note={note} CH={CH} prefill={recPrefill}/>}
+      {view==='rec'&&<RecScreen c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'}/>}
       {!mush&&view!=='rec'&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&view!=='memo'&&view!=='notifs'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}

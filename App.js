@@ -128,6 +128,7 @@ async function trimRecordingFile(file,startMs,endMs){const {AudioContext}=requir
 function dirOf(f){return f.slice(0,f.lastIndexOf('/')+1);}
 
 // ---- محرر القص: موجة، مؤشرين، حذف المنطقة، معاينة، حفظ ----
+function fmtPrecise(sec){const ms=Math.round(sec*1000);const m=Math.floor(ms/60000),s=Math.floor((ms%60000)/1000),r=ms%1000;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(r).padStart(3,'0');}
 function TrimEditor({file,c,note,onSave,onCancel}){
   const {width:W}=useWindowDimensions();
   const barW=W-40;
@@ -148,7 +149,7 @@ function TrimEditor({file,c,note,onSave,onCancel}){
       const ctx=new AudioContext();const buf=await ctx.decodeAudioData(b64ToBytes(b64).slice().buffer);
       const chans=[];for(let i=0;i<buf.numberOfChannels;i++)chans.push(buf.getChannelData(i));
       dataRef.current={chans,sr:buf.sampleRate,len:buf.length};
-      const bins=520,step=Math.max(1,Math.floor(buf.length/bins));const pk=[];
+      const bins=180,step=Math.max(1,Math.floor(buf.length/bins));const pk=[];
       for(let i=0;i<bins;i++){let m=0;const a=i*step,e=Math.min(buf.length,a+step);for(let j=a;j<e;j+=4){const v=Math.abs(chans[0][j]);if(v>m)m=v;}pk.push(m);}
       const mx=Math.max(...pk,0.0001);
       if(alive){setPeaks(pk.map(v=>v/mx));setSegs([{a:0,b:buf.length}]);setReady(true);}
@@ -182,9 +183,13 @@ function TrimEditor({file,c,note,onSave,onCancel}){
   const panE=useRef(PanResponder.create({onStartShouldSetPanResponder:()=>true,onPanResponderGrant:()=>{dragE.current=efRef.current;},
     onPanResponderMove:(_,g)=>{const v=Math.min(1,Math.max(sfRef.current+0.01,dragE.current+g.dx/barW));setEf(v);}})).current;
 
-  const secOf=(f)=>{const t=f*keptLen(segs)/(dataRef.current.sr||44100);return t.toFixed(1)+' ث';};
+  const secOf=(f)=>{const t=f*keptLen(segs)/(dataRef.current.sr||44100);return fmtPrecise(t);};
+  const totalStr=fmtPrecise(keptLen(segs)/(dataRef.current.sr||44100));
+  // ضبط دقيق: ±10 ملي ثانية
+  const nudge=(which,deltaMs)=>{const total=keptLen(segs)/(dataRef.current.sr||44100)*1000;if(!total)return;const d=deltaMs/total;if(which==='s'){setSf(Math.max(0,Math.min(efRef.current-0.0001,sfRef.current+d)));}else{setEf(Math.min(1,Math.max(sfRef.current+0.0001,efRef.current+d)));}};
   const barsCount=peaks.length;
-  const keptBins=peaks.map((v,i)=>({v,i})).filter(({i})=>{const pos=i/barsCount*dataRef.current.len;return segs.some(x=>pos>=x.a&&pos<x.b);});
+  const keptBins=useMemo(()=>peaks.map((v,i)=>({v,i})).filter(({i})=>{const pos=i/barsCount*dataRef.current.len;return segs.some(x=>pos>=x.a&&pos<x.b);}),[peaks,segs]);
+  const bars=useMemo(()=>keptBins.map(({v,i})=><View key={i} style={{flex:1,marginHorizontal:0.5,height:Math.max(3,v*150),backgroundColor:c.green,borderRadius:1}}/>),[keptBins,c.green]);
   return <View style={{flex:1,backgroundColor:c.bg,paddingTop:44,paddingHorizontal:20}}>
     <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
       <Pressable onPress={onCancel}><Text style={{color:c.sub,fontSize:16}}>إلغاء</Text></Pressable>
@@ -192,9 +197,10 @@ function TrimEditor({file,c,note,onSave,onCancel}){
       <Pressable disabled={busy||!ready} onPress={save}><Text style={{color:busy?c.sub:c.green,fontSize:16,fontWeight:'700'}}>{busy?'...':'حفظ'}</Text></Pressable>
     </View>
     {!ready&&<Text style={{color:c.sub,textAlign:'center',marginTop:40}}>جاري تحميل الموجة...</Text>}
+    <ScrollView contentContainerStyle={{paddingBottom:160}} showsVerticalScrollIndicator={false}>
     {ready&&<>
       <View style={{height:160,marginTop:30,justifyContent:'center',flexDirection:'row',alignItems:'center'}}>
-        {keptBins.map(({v,i})=><View key={i} style={{flex:1,marginHorizontal:0.5,height:Math.max(3,v*150),backgroundColor:c.green,borderRadius:1}}/>)}
+        {bars}
         <View {...panS.panHandlers} style={{position:'absolute',left:sf*barW-12,top:0,bottom:0,width:24,alignItems:'center'}}>
           <View style={{width:3,flex:1,backgroundColor:'#3B6FD8'}}/><View style={{position:'absolute',top:-6,width:16,height:16,borderRadius:8,backgroundColor:'#3B6FD8'}}/>
         </View>
@@ -206,7 +212,14 @@ function TrimEditor({file,c,note,onSave,onCancel}){
         <Text style={{color:'#3B6FD8'}}>{'البداية: '+secOf(sf)}</Text>
         <Text style={{color:'#C0392B'}}>{'النهاية: '+secOf(ef)}</Text>
       </View>
-      <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'center',marginTop:18}}>{secOf(1)}</Text>
+      <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'center',marginTop:18}}>{totalStr}</Text>
+      {[['s','البداية'],['e','النهاية']].map(([w,lbl])=><View key={w} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',marginTop:12}}>
+        <Text style={{color:c.text}}>{lbl}</Text>
+        <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
+          <Pressable onPress={()=>nudge(w,10)} style={{width:44,height:36,borderRadius:10,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+10 م</Text></Pressable>
+          <Pressable onPress={()=>nudge(w,-10)} style={{width:44,height:36,borderRadius:10,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center',marginRight:8}}><Text style={{color:c.text}}>−10 م</Text></Pressable>
+        </View>
+      </View>)}
       <View style={{flexDirection:'row-reverse',justifyContent:'space-around',marginTop:26}}>
         <Pressable onPress={preview} style={{width:64,height:64,borderRadius:32,backgroundColor:'#1F4D36',alignItems:'center',justifyContent:'center'}}><Ionicons name={playing?'stop':'play'} size={26} color="#F3DC8A"/></Pressable>
       </View>
@@ -215,6 +228,7 @@ function TrimEditor({file,c,note,onSave,onCancel}){
         <Pressable onPress={deleteOut} style={{borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:13,alignItems:'center',marginTop:10}}><Text style={{color:c.text,fontSize:16}}>حذف المنطقة الخافتة</Text></Pressable>
       </View>
     </>}
+    </ScrollView>
   </View>;}
 
 // ---- شاشة التسجيل: نطاق، تسجيل، رفع، تسجيلاتي ----

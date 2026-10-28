@@ -127,9 +127,100 @@ async function trimRecordingFile(file,startMs,endMs){const {AudioContext}=requir
   await FileSystem.deleteAsync(file,{idempotent:true});return {file:out,durationMs:Math.round((e-a)/sr*1000)};}
 function dirOf(f){return f.slice(0,f.lastIndexOf('/')+1);}
 
+// ---- محرر القص: موجة، مؤشرين، حذف المنطقة، معاينة، حفظ ----
+function TrimEditor({file,c,note,onSave,onCancel}){
+  const {width:W}=useWindowDimensions();
+  const barW=W-40;
+  const [ready,setReady]=useState(false);
+  const [peaks,setPeaks]=useState([]);
+  const [segs,setSegs]=useState([]);
+  const [sf,setSf]=useState(0),[ef,setEf]=useState(1);
+  const [busy,setBusy]=useState(false);
+  const [playing,setPlaying]=useState(false);
+  const dataRef=useRef({chans:[],sr:44100,len:0});
+  const soundRef=useRef(null);
+  const sfRef=useRef(0),efRef=useRef(1);
+  useEffect(()=>{sfRef.current=sf;},[sf]);
+  useEffect(()=>{efRef.current=ef;},[ef]);
+  useEffect(()=>{let alive=true;(async()=>{try{
+      const {AudioContext}=require('react-native-audio-api');
+      const b64=await FileSystem.readAsStringAsync(file,{encoding:'base64'});
+      const ctx=new AudioContext();const buf=await ctx.decodeAudioData(b64ToBytes(b64).slice().buffer);
+      const chans=[];for(let i=0;i<buf.numberOfChannels;i++)chans.push(buf.getChannelData(i));
+      dataRef.current={chans,sr:buf.sampleRate,len:buf.length};
+      const bins=520,step=Math.max(1,Math.floor(buf.length/bins));const pk=[];
+      for(let i=0;i<bins;i++){let m=0;const a=i*step,e=Math.min(buf.length,a+step);for(let j=a;j<e;j+=4){const v=Math.abs(chans[0][j]);if(v>m)m=v;}pk.push(m);}
+      const mx=Math.max(...pk,0.0001);
+      if(alive){setPeaks(pk.map(v=>v/mx));setSegs([{a:0,b:buf.length}]);setReady(true);}
+    }catch(e){if(alive)note('تعذر فتح التسجيل');}})();
+    return()=>{alive=false;try{soundRef.current&&soundRef.current.unloadAsync();}catch(e){}};},[file]);
+
+  const keptLen=(sg)=>sg.reduce((t,x)=>t+(x.b-x.a),0);
+  const sampleAt=(sg,f)=>{let t=Math.max(0,Math.min(1,f))*keptLen(sg);for(const x of sg){const L=x.b-x.a;if(t<=L)return x.a+t;t-=L;}return sg.length?sg[sg.length-1].b:0;};
+  const subtract=(sg,s0,s1)=>{const out=[];sg.forEach(x=>{if(x.b<=s0||x.a>=s1){out.push(x);return;}if(x.a<s0)out.push({a:x.a,b:s0});if(x.b>s1)out.push({a:s1,b:x.b});});return out;};
+  const intersect=(sg,s0,s1)=>{const out=[];sg.forEach(x=>{const a=Math.max(x.a,s0),b=Math.min(x.b,s1);if(a<b)out.push({a,b});});return out;};
+  const bounds=()=>{const s0=sampleAt(segs,sfRef.current),s1=sampleAt(segs,efRef.current);return [Math.floor(s0),Math.floor(s1)];};
+  const wavOf=(sg)=>{const {chans,sr}=dataRef.current;const K=keptLen(sg);const out=chans.map(()=>new Float32Array(K));
+    chans.forEach((ch,ci)=>{let o=0;sg.forEach(x=>{out[ci].set(ch.subarray(x.a,x.b),o);o+=x.b-x.a;});});
+    return wavFromFloat(out,sr);};
+
+  const deleteSel=()=>{const [s0,s1]=bounds();if(s1-s0<100){note('حدد منطقة أوسع');return;}const next=subtract(segs,s0,s1);if(!next.length){note('ما يصير تحذف كل التسجيل');return;}setSegs(next);setSf(0);setEf(1);};
+  const deleteOut=()=>{const [s0,s1]=bounds();if(s1-s0<100){note('حدد منطقة أوسع');return;}const next=intersect(segs,s0,s1);if(!next.length){note('المنطقة فاضية');return;}setSegs(next);setSf(0);setEf(1);};
+  const preview=async()=>{try{if(playing){await soundRef.current.stopAsync();setPlaying(false);return;}
+    const [s0,s1]=bounds();const bytes=wavOf(intersect(segs,s0,s1));const tmp=FileSystem.cacheDirectory+'preview_'+Date.now()+'.wav';
+    await FileSystem.writeAsStringAsync(tmp,bytesToB64(bytes),{encoding:'base64'});
+    const {sound}=await Audio.Sound.createAsync({uri:tmp});soundRef.current=sound;
+    sound.setOnPlaybackStatusUpdate((st)=>{if(st.didJustFinish)setPlaying(false);});await sound.playAsync();setPlaying(true);}catch(e){note('تعذرت المعاينة');}};
+  const save=async()=>{setBusy(true);try{const out=dataRef.current;const dir=FileSystem.documentDirectory+'recordings/';await FileSystem.makeDirectoryAsync(dir,{intermediates:true}).catch(()=>{});
+    const f=dir+'rec_'+Date.now()+'.wav';await FileSystem.writeAsStringAsync(f,bytesToB64(wavOf(segs)),{encoding:'base64'});
+    const dur=Math.round(keptLen(segs)/out.sr*1000);onSave(f,dur);}catch(e){note('تعذر الحفظ');}setBusy(false);};
+
+  // المؤشرات تتحرك بالإصبع
+  const dragS=useRef(null),dragE=useRef(null);
+  const panS=useRef(PanResponder.create({onStartShouldSetPanResponder:()=>true,onPanResponderGrant:()=>{dragS.current=sfRef.current;},
+    onPanResponderMove:(_,g)=>{const v=Math.max(0,Math.min(efRef.current-0.01,dragS.current+g.dx/barW));setSf(v);}})).current;
+  const panE=useRef(PanResponder.create({onStartShouldSetPanResponder:()=>true,onPanResponderGrant:()=>{dragE.current=efRef.current;},
+    onPanResponderMove:(_,g)=>{const v=Math.min(1,Math.max(sfRef.current+0.01,dragE.current+g.dx/barW));setEf(v);}})).current;
+
+  const secOf=(f)=>{const t=f*keptLen(segs)/(dataRef.current.sr||44100);return t.toFixed(1)+' ث';};
+  const barsCount=peaks.length;
+  const keptBins=peaks.map((v,i)=>({v,i})).filter(({i})=>{const pos=i/barsCount*dataRef.current.len;return segs.some(x=>pos>=x.a&&pos<x.b);});
+  return <View style={{flex:1,backgroundColor:c.bg,paddingTop:44,paddingHorizontal:20}}>
+    <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+      <Pressable onPress={onCancel}><Text style={{color:c.sub,fontSize:16}}>إلغاء</Text></Pressable>
+      <Text style={{color:c.text,fontSize:18,fontWeight:'700'}}>اقتصاص الصوت</Text>
+      <Pressable disabled={busy||!ready} onPress={save}><Text style={{color:busy?c.sub:c.green,fontSize:16,fontWeight:'700'}}>{busy?'...':'حفظ'}</Text></Pressable>
+    </View>
+    {!ready&&<Text style={{color:c.sub,textAlign:'center',marginTop:40}}>جاري تحميل الموجة...</Text>}
+    {ready&&<>
+      <View style={{height:160,marginTop:30,justifyContent:'center',flexDirection:'row',alignItems:'center'}}>
+        {keptBins.map(({v,i})=><View key={i} style={{flex:1,marginHorizontal:0.5,height:Math.max(3,v*150),backgroundColor:c.green,borderRadius:1}}/>)}
+        <View {...panS.panHandlers} style={{position:'absolute',left:sf*barW-12,top:0,bottom:0,width:24,alignItems:'center'}}>
+          <View style={{width:3,flex:1,backgroundColor:'#3B6FD8'}}/><View style={{position:'absolute',top:-6,width:16,height:16,borderRadius:8,backgroundColor:'#3B6FD8'}}/>
+        </View>
+        <View {...panE.panHandlers} style={{position:'absolute',left:ef*barW-12,top:0,bottom:0,width:24,alignItems:'center'}}>
+          <View style={{width:3,flex:1,backgroundColor:'#C0392B'}}/><View style={{position:'absolute',bottom:-6,width:16,height:16,borderRadius:8,backgroundColor:'#C0392B'}}/>
+        </View>
+      </View>
+      <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:14}}>
+        <Text style={{color:'#3B6FD8'}}>{'البداية: '+secOf(sf)}</Text>
+        <Text style={{color:'#C0392B'}}>{'النهاية: '+secOf(ef)}</Text>
+      </View>
+      <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'center',marginTop:18}}>{secOf(1)}</Text>
+      <View style={{flexDirection:'row-reverse',justifyContent:'space-around',marginTop:26}}>
+        <Pressable onPress={preview} style={{width:64,height:64,borderRadius:32,backgroundColor:'#1F4D36',alignItems:'center',justifyContent:'center'}}><Ionicons name={playing?'stop':'play'} size={26} color="#F3DC8A"/></Pressable>
+      </View>
+      <View style={{marginTop:26}}>
+        <Pressable onPress={deleteSel} style={{borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:13,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>حذف المنطقة المحددة</Text></Pressable>
+        <Pressable onPress={deleteOut} style={{borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:13,alignItems:'center',marginTop:10}}><Text style={{color:c.text,fontSize:16}}>حذف المنطقة الخافتة</Text></Pressable>
+      </View>
+    </>}
+  </View>;}
+
 // ---- شاشة التسجيل: نطاق، تسجيل، رفع، تسجيلاتي ----
 function fmtMs(ms){const t=Math.floor((ms||0)/1000);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
-function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose}){
+function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,onOpenFull}){
+  const [editing,setEditing]=useState(null);
   const cardS={backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:16,marginTop:12};
   useEffect(()=>{if(onStatus)onStatus(phase,dur);},[phase,dur]);
   const recRef=useRef(null);
@@ -183,8 +274,8 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose})
   const finish=async()=>{try{const r=recRef.current;if(!r)return;const d=dur;await r.stopAndUnloadAsync();const uri=r.getURI();recRef.current=null;setPhase('idle');
     if(!uri){note('تعذر حفظ التسجيل');return;}await ensureDir();const id=Date.now().toString();const file=dir+id+'.m4a';
     await FileSystem.copyAsync({from:uri,to:file});
-    saveList([{id,file,createdAt:Date.now(),durationMs:d,surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,src:'rec',main:false,personId:tab,reader:readerOf()},...list]);
-    note('تم حفظ التسجيل');}catch(e){setPhase('idle');note('تعذر حفظ التسجيل');}};
+    setEditing({file,mode:'new',meta:{id,createdAt:Date.now(),surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,personId:tab,reader:readerOf()}});
+    if(onOpenFull)onOpenFull();}catch(e){setPhase('idle');note('تعذر حفظ التسجيل');}};
   if(ctrl)ctrl.current={pause,resume,finish};
   const importFiles=async()=>{try{if(!validRange())return;const res=await DocumentPicker.getDocumentAsync({type:'audio/*',multiple:true,copyToCacheDirectory:true});
     if(res.canceled||!res.assets)return;await ensureDir();const added=[];
@@ -196,7 +287,7 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose})
     const {sound}=await Audio.Sound.createAsync({uri:x.file});playerRef.current=sound;
     sound.setOnPlaybackStatusUpdate((st)=>{if(st.didJustFinish)setPlayingId(null);});await sound.playAsync();setPlayingId(x.id);}catch(e){note('تعذر تشغيل التسجيل');}};
   const stopPlay=async()=>{try{if(playerRef.current)await playerRef.current.stopAsync();}catch(e){}setPlayingId(null);};
-  const openTrim=(x)=>{setTrimId(x.id);setTrimS(0);setTrimE(Math.round((x.durationMs||0)/1000));};
+  const openTrim=(x)=>{setEditing({file:x.file,mode:'edit',item:x});if(onOpenFull)onOpenFull();};
   const applyTrim=async(x)=>{if(trimE<=trimS){note('النهاية لازم تكون بعد البداية');return;}setTrimBusy(true);
     try{const r=await trimRecordingFile(x.file,trimS*1000,trimE*1000);saveList(list.map(y=>y.id===x.id?{...y,file:r.file,durationMs:r.durationMs}:y));setTrimId(null);note('تم القص وحذف الأصل');}
     catch(e){note('تعذر القص: '+(e.message||e));}setTrimBusy(false);};
@@ -211,6 +302,13 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose})
       <Pressable onPress={()=>set(Math.max(mn,val-1))} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>−</Text></Pressable>
     </View></View>;
 
+  if(editing){
+    const finishEdit=async(f,dur)=>{try{if(editing.mode==='new'){const m=editing.meta;saveList([{id:m.id,file:f,createdAt:m.createdAt,durationMs:dur,surah:m.surah,fromAyah:m.fromAyah,toAyah:m.toAyah,name:m.name,src:'rec',main:false,personId:m.personId,reader:m.reader},...list]);await FileSystem.deleteAsync(editing.file,{idempotent:true}).catch(()=>{});}
+      else{await FileSystem.deleteAsync(editing.file,{idempotent:true}).catch(()=>{});saveList(list.map(y=>y.id===editing.item.id?{...y,file:f,durationMs:dur}:y));}
+      setEditing(null);note('تم الحفظ');}catch(e){note('تعذر الحفظ');}};
+    const cancelEdit=async()=>{if(editing.mode==='new')await FileSystem.deleteAsync(editing.file,{idempotent:true}).catch(()=>{});setEditing(null);};
+    return <TrimEditor file={editing.file} c={c} note={note} onSave={finishEdit} onCancel={cancelEdit}/>;
+  }
   if(compact){
     const rName=tab===null?readerName:((people.find(p=>p.id===tab)||{}).name||readerName);
     const cchip=(on)=>({paddingVertical:7,paddingHorizontal:12,borderRadius:14,borderWidth:1.5,borderColor:c.gold,backgroundColor:on?'#1F4D36':'transparent',marginLeft:8});
@@ -1068,7 +1166,7 @@ function AppInner(){
           </View>
           <Pressable onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,paddingHorizontal:28}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></Pressable>
         </>:<>
-          <View style={{alignItems:'center',marginTop:20}}><Text style={{color:c.sub,textAlign:'center'}}>لست مسجّلاً الدخول</Text><Pressable onPress={()=>signInWithGoogle().then(x=>{if(x)note('تم تسجيل الدخول');}).catch(e=>note('تعذر تسجيل الدخول: '+(e.message||e)))} style={{backgroundColor:'#1F4D36',borderRadius:14,paddingVertical:13,paddingHorizontal:24,marginTop:14}}><Text style={{color:'#FFFFFF',fontSize:16}}>تسجيل الدخول بـ Google</Text></Pressable></View>
+          <View style={{alignItems:'center',marginTop:20}}><Text style={{color:c.sub,textAlign:'center'}}>لست مسجّلاً الدخول</Text></View>
           <Pressable onPress={()=>signInWithGoogle().then(x=>{if(x)note('تم تسجيل الدخول');}).catch(e=>note('تعذر تسجيل الدخول: '+(e.message||e)))} style={{marginTop:18,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:13,paddingHorizontal:26,flexDirection:'row-reverse',alignItems:'center'}}><Ionicons name="logo-google" size={20} color="#FFFFFF"/><Text style={{color:'#FFFFFF',fontSize:16,marginRight:10}}>تسجيل الدخول بـ Google</Text></Pressable>
         </>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:16,padding:8}}><Text style={{color:c.green,fontSize:15}}>رجوع</Text></Pressable>
@@ -1522,7 +1620,7 @@ function AppInner(){
           <Text style={{color:'#F3DC8A',fontSize:18,fontWeight:'700'}}>التسجيل</Text>
           <View style={{width:44}}/>
         </View>}
-        <RecScreen compact={recMode==='bar'} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} onClose={()=>setRecOpen(false)}/>
+        <RecScreen compact={recMode==='bar'} onOpenFull={()=>setRecMode('full')} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} onClose={()=>setRecOpen(false)}/>
       </View>
       {needProfile&&<Modal visible transparent animationType="fade" onRequestClose={()=>{}}>
         <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.55)',justifyContent:'center',padding:24}}>

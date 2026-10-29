@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
-import {View,Text,Image,ScrollView,FlatList,Pressable,Modal,TextInput,useWindowDimensions,useColorScheme,StatusBar,Share,PanResponder,I18nManager,Animated,AppState,BackHandler,Platform} from 'react-native';
+import {View, Text, Image, ScrollView, FlatList, Pressable, Modal, TextInput, useWindowDimensions, useColorScheme, StatusBar, Share, PanResponder, I18nManager, Animated, AppState, BackHandler, Platform, Alert} from 'react-native';
 import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useFonts} from 'expo-font';
 import * as Font from 'expo-font';
@@ -308,7 +308,8 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,o
   useEffect(()=>{AsyncStorage.getItem('recPeople').then(v=>{if(v)setPeople(JSON.parse(v));}).catch(()=>{});},[]);
   const savePeople=(n)=>{setPeople(n);AsyncStorage.setItem('recPeople',JSON.stringify(n)).catch(()=>{});};
   const addPerson=()=>{const nm=newPerson.trim();if(!nm)return;if(people.length>=3){note('أقصى حد 3 قراء إضافيين');return;}if(nm===readerName||people.some(p=>p.name===nm)){note('هذا الاسم مستخدم، اختر غيره');return;}const p={id:Date.now().toString(),name:nm};savePeople([...people,p]);setTab(p.id);setNewPerson('');setAddingPerson(false);};
-  const removePerson=async(p)=>{for(const x of list.filter(y=>y.personId===p.id)){await FileSystem.deleteAsync(x.file,{idempotent:true}).catch(()=>{});}saveList(list.filter(y=>y.personId!==p.id));savePeople(people.filter(y=>y.id!==p.id));setTab(null);};
+  const removePerson=(p)=>{Alert.alert('حذف القارئ','سيتم حذف القارئ "'+p.name+'" وكل تسجيلاته نهائياً.',[{text:'إلغاء',style:'cancel'},{text:'حذف',style:'destructive',onPress:()=>doRemovePerson(p)}]);};
+  const doRemovePerson=async(p)=>{for(const x of list.filter(y=>y.personId===p.id)){await FileSystem.deleteAsync(x.file,{idempotent:true}).catch(()=>{});}saveList(list.filter(y=>y.personId!==p.id));savePeople(people.filter(y=>y.id!==p.id));setTab(null);};
   const readerOf=()=>tab===null?readerName:((people.find(p=>p.id===tab)||{}).name||readerName);
   const shown=list.filter(x=>(x.personId||null)===tab).sort((a,b)=>(a.surah-b.surah)||(a.fromAyah-b.fromAyah)||(b.createdAt-a.createdAt));
   const chip=(on)=>({paddingVertical:8,paddingHorizontal:14,borderRadius:14,borderWidth:1.5,borderColor:c.gold,backgroundColor:on?'#1F4D36':'transparent',marginLeft:8});
@@ -1666,16 +1667,7 @@ function AppInner(){
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
       {recPick&&<RecPicker title={recPick.title} items={recPick.items} c={c} onClose={()=>setRecPick(null)} onGo={(p)=>go(p)}/>}
-      <Modal visible={recOpen} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={()=>{if(recPhase!=='idle'){note('أوقف التسجيل أولاً');return;}setRecOpen(false);}}>
-        <View style={{flex:1,backgroundColor:c.bg}}>
-          <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingTop:insets.top+12,paddingHorizontal:16,paddingBottom:10,backgroundColor:'#1F4D36'}}>
-            <Pressable onPress={()=>{if(recPhase!=='idle'){note('أوقف التسجيل أولاً');return;}setRecOpen(false);}} hitSlop={10}><Text style={{color:'#F3DC8A',fontSize:16}}>إغلاق</Text></Pressable>
-            <Text style={{color:'#F3DC8A',fontSize:18,fontWeight:'700'}}>التسجيل</Text>
-            <View style={{width:44}}/>
-          </View>
-          <RecScreen compact={false} onOpenFull={()=>{}} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} onClose={()=>{if(recPhase!=='idle'){note('أوقف التسجيل أولاً');return;}setRecOpen(false);}}/>
-        </View>
-      </Modal>
+      <View pointerEvents={recOpen?'auto':'none'} style={recMode==='full'?{position:'absolute',top:0,left:0,right:0,bottom:0,zIndex:60,display:recOpen?'flex':'none',backgroundColor:c.bg}:{position:'absolute',left:10,right:10,bottom:100,zIndex:60,display:recOpen?'flex':'none'}}>{recMode==='full'&&<View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingTop:insets.top+12,paddingHorizontal:16,paddingBottom:10,backgroundColor:'#1F4D36'}}><Pressable onPress={()=>{if(recPhase!=='idle'){note('أوقف التسجيل أولاً');return;}setRecOpen(false);}} hitSlop={10}><Text style={{color:'#F3DC8A',fontSize:16}}>إغلاق</Text></Pressable><Text style={{color:'#F3DC8A',fontSize:18,fontWeight:'700'}}>التسجيل</Text><View style={{width:44}}/></View>}<RecScreen compact={recMode==='bar'} onOpenFull={()=>setRecMode('full')} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} onClose={()=>{if(recPhase!=='idle'){note('أوقف التسجيل أولاً');return;}setRecOpen(false);}}/></View>
       {needProfile&&<Modal visible transparent animationType="fade" onRequestClose={()=>{}}>
         <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.55)',justifyContent:'center',padding:24}}>
           <View style={{backgroundColor:c.page,borderRadius:20,borderWidth:1.5,borderColor:c.gold,padding:20}}>
@@ -1702,7 +1694,7 @@ function AppInner(){
     <View pointerEvents={show?'auto':'none'} style={{height:84+insets.bottom,opacity:show?1:0}}>
       <View style={{position:'absolute',left:12,right:12,bottom:8+insets.bottom,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
         <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="الإعدادات" ic="settings-outline"/></View>
-      <Pressable onPress={()=>{setRecMode('full');if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} onLongPress={()=>{if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} delayLongPress={350} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:recPhase==='idle'?31:12,backgroundColor:c.band,borderWidth:3,borderColor:recPhase!=='idle'?'#B3261E':(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
+      <Pressable onPress={()=>{setRecMode('full');if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} onLongPress={()=>{setRecMode('bar');if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} delayLongPress={350} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:recPhase==='idle'?31:12,backgroundColor:c.band,borderWidth:3,borderColor:recPhase!=='idle'?'#B3261E':(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
         {recPhase==="idle"?<Ionicons name="mic" size={30} color="#fff"/>:<View style={{width:22,height:22,borderRadius:4,backgroundColor:"#B3261E"}}/>}</Pressable></View>
     {!!toast&&<View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
 

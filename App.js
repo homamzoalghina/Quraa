@@ -152,6 +152,22 @@ function TrimEditor({file,c,note,onSave,onCancel}){
   const [segs,setSegs]=useState([]);
   const [sf,setSf]=useState(0),[ef,setEf]=useState(1);
   const [busy,setBusy]=useState(false);
+  const [hist,setHist]=useState([]);
+  const [zoom,setZoom]=useState(1);
+  const contentW=barW*zoom;
+  const cwRef=useRef(barW);cwRef.current=contentW;
+  const zoomRef=useRef(1);zoomRef.current=zoom;
+  const pinchRef=useRef({d:0,z:1});
+  const touchDist=(e)=>{const t=e.nativeEvent.touches||[];if(t.length<2)return 0;const dx=t[0].pageX-t[1].pageX,dy=t[0].pageY-t[1].pageY;return Math.sqrt(dx*dx+dy*dy);};
+  const pinchPan=useRef(PanResponder.create({
+    onStartShouldSetPanResponder:(e)=>(e.nativeEvent.touches||[]).length>=2,
+    onMoveShouldSetPanResponder:(e)=>(e.nativeEvent.touches||[]).length>=2,
+    onPanResponderGrant:(e)=>{setScrollOn(false);pinchRef.current={d:touchDist(e)||1,z:zoomRef.current};},
+    onPanResponderMove:(e)=>{const d=touchDist(e);if(!d)return;const nz=Math.max(1,Math.min(16,pinchRef.current.z*d/pinchRef.current.d));setZoom(nz);},
+    onPanResponderRelease:()=>{setScrollOn(true);},
+    onPanResponderTerminate:()=>{setScrollOn(true);},
+  })).current;
+  const undo=()=>{if(!hist.length)return;setSegs(hist[hist.length-1]);setHist(hist.slice(0,-1));setSf(0);setEf(1);};
   const [playing,setPlaying]=useState(false);
   const [editT,setEditT]=useState(null),[draft,setDraft]=useState('');
   const dataRef=useRef({chans:[],sr:44100,len:0});
@@ -181,8 +197,8 @@ function TrimEditor({file,c,note,onSave,onCancel}){
     chans.forEach((ch,ci)=>{let o=0;sg.forEach(x=>{out[ci].set(ch.subarray(x.a,x.b),o);o+=x.b-x.a;});});
     return wavFromFloat(out,sr);};
 
-  const deleteSel=()=>{const [s0,s1]=bounds();if(s1-s0<100){note('حدد منطقة أوسع');return;}const next=subtract(segs,s0,s1);if(!next.length){note('ما يصير تحذف كل التسجيل');return;}setSegs(next);setSf(0);setEf(1);};
-  const deleteOut=()=>{const [s0,s1]=bounds();if(s1-s0<100){note('حدد منطقة أوسع');return;}const next=intersect(segs,s0,s1);if(!next.length){note('المنطقة فاضية');return;}setSegs(next);setSf(0);setEf(1);};
+  const deleteSel=()=>{const [s0,s1]=bounds();if(s1-s0<100){note('حدد منطقة أوسع');return;}const next=subtract(segs,s0,s1);if(!next.length){note('ما يصير تحذف كل التسجيل');return;}setHist(h=>[...h,segs]);setSegs(next);setSf(0);setEf(1);};
+  const deleteOut=()=>{const [s0,s1]=bounds();if(s1-s0<100){note('حدد منطقة أوسع');return;}const next=intersect(segs,s0,s1);if(!next.length){note('المنطقة فاضية');return;}setHist(h=>[...h,segs]);setSegs(next);setSf(0);setEf(1);};
   const preview=async()=>{try{if(playing){await soundRef.current.stopAsync();setPlaying(false);return;}
     const [s0,s1]=bounds();const bytes=wavOf(intersect(segs,s0,s1));const tmp=FileSystem.cacheDirectory+'preview_'+Date.now()+'.wav';
     await FileSystem.writeAsStringAsync(tmp,bytesToB64(bytes),{encoding:'base64'});
@@ -196,14 +212,14 @@ function TrimEditor({file,c,note,onSave,onCancel}){
   // المؤشرات تتحرك عبر Animated بدون إعادة رسم، وتُحفظ القيمة عند الإفلات
   const sPx=useRef(new Animated.Value(-12)).current;
   const ePx=useRef(new Animated.Value(barW-12)).current;
-  useEffect(()=>{sPx.setValue(sf*barW-12);},[sf,barW]);
-  useEffect(()=>{ePx.setValue(ef*barW-12);},[ef,barW]);
+  useEffect(()=>{sPx.setValue(sf*contentW-12);},[sf,contentW]);
+  useEffect(()=>{ePx.setValue(ef*contentW-12);},[ef,contentW]);
   const [scrollOn,setScrollOn]=useState(true);
   const dragS=useRef(0),dragE=useRef(0);
   const panS=useRef(PanResponder.create({
     onStartShouldSetPanResponder:()=>true,
     onPanResponderGrant:()=>{dragS.current=sfRef.current;setScrollOn(false);},
-    onPanResponderMove:(_,g)=>{const v=Math.max(0,Math.min(efRef.current-0.0001,dragS.current+g.dx/barW));sfRef.current=v;sPx.setValue(v*barW-12);},
+    onPanResponderMove:(_,g)=>{const v=Math.max(0,Math.min(efRef.current-0.0001,dragS.current+g.dx/cwRef.current));sfRef.current=v;sPx.setValue(v*cwRef.current-12);},
     onPanResponderRelease:()=>{setSf(sfRef.current);setScrollOn(true);},
     onPanResponderTerminate:()=>{setSf(sfRef.current);setScrollOn(true);},
   })).current;
@@ -226,7 +242,7 @@ function TrimEditor({file,c,note,onSave,onCancel}){
   const nudge=(which,deltaMs)=>{const total=keptLen(segs)/(dataRef.current.sr||44100)*1000;if(!total)return;const d=deltaMs/total;if(which==='s'){setSf(Math.max(0,Math.min(efRef.current-0.0001,sfRef.current+d)));}else{setEf(Math.min(1,Math.max(sfRef.current+0.0001,efRef.current+d)));}};
   const barsCount=peaks.length;
   const keptBins=useMemo(()=>peaks.map((v,i)=>({v,i})).filter(({i})=>{const pos=i/barsCount*dataRef.current.len;return segs.some(x=>pos>=x.a&&pos<x.b);}),[peaks,segs]);
-  const bars=useMemo(()=>keptBins.map(({v,i})=><View key={i} style={{flex:1,marginHorizontal:0.5,height:Math.max(3,v*150),backgroundColor:c.green,borderRadius:1}}/>),[keptBins,c.green]);
+  const bars=useMemo(()=>keptBins.map(({v,i})=><View key={i} style={{flex:1,marginHorizontal:0.5,height:Math.max(6,v*220),backgroundColor:c.green,borderRadius:1}}/>),[keptBins,c.green]);
   return <View style={{flex:1,backgroundColor:c.bg,paddingTop:44,paddingHorizontal:20}}>
     <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
       <Pressable onPress={onCancel}><Text style={{color:c.sub,fontSize:16}}>إلغاء</Text></Pressable>
@@ -236,7 +252,9 @@ function TrimEditor({file,c,note,onSave,onCancel}){
     {!ready&&<Text style={{color:c.sub,textAlign:'center',marginTop:40}}>جاري تحميل الموجة...</Text>}
     <ScrollView scrollEnabled={scrollOn} contentContainerStyle={{paddingBottom:160}} showsVerticalScrollIndicator={false}>
     {ready&&<>
-      <View style={{height:160,marginTop:30,justifyContent:'center',flexDirection:'row',alignItems:'center'}}>
+      <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'center',marginTop:20}}><Pressable onPress={()=>setZoom(z=>Math.max(1,z/1.5))} style={{width:40,height:40,borderRadius:20,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:20}}>−</Text></Pressable><Text style={{color:c.text,marginHorizontal:14,minWidth:56,textAlign:'center'}}>{zoom.toFixed(1)+'x'}</Text><Pressable onPress={()=>setZoom(z=>Math.min(16,z*1.5))} style={{width:40,height:40,borderRadius:20,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:20}}>+</Text></Pressable></View>
+        <View {...pinchPan.panHandlers}><ScrollView horizontal scrollEnabled={scrollOn} showsHorizontalScrollIndicator={true} style={{height:240,marginTop:10,flexGrow:0}} contentContainerStyle={{width:contentW}}>
+        <View style={{height:240,width:contentW,justifyContent:'center',flexDirection:'row',alignItems:'center'}}>
         {bars}
         <Animated.View {...panS.panHandlers} style={{position:'absolute',left:sPx,top:0,bottom:0,width:24,alignItems:'center'}}>
           <View style={{width:3,flex:1,backgroundColor:'#3B6FD8'}}/><View style={{position:'absolute',top:-6,width:16,height:16,borderRadius:8,backgroundColor:'#3B6FD8'}}/>
@@ -244,7 +262,7 @@ function TrimEditor({file,c,note,onSave,onCancel}){
         <Animated.View {...panE.panHandlers} style={{position:'absolute',left:ePx,top:0,bottom:0,width:24,alignItems:'center'}}>
           <View style={{width:3,flex:1,backgroundColor:'#C0392B'}}/><View style={{position:'absolute',bottom:-6,width:16,height:16,borderRadius:8,backgroundColor:'#C0392B'}}/>
         </Animated.View>
-      </View>
+        </View></ScrollView></View>
       <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',marginTop:14}}>
         {editT==='s'?<TextInput autoFocus value={draft} onChangeText={setDraft} onSubmitEditing={()=>commitTime('s')} onBlur={()=>commitTime('s')} keyboardType="numbers-and-punctuation" style={{borderWidth:1.5,borderColor:'#3B6FD8',borderRadius:10,paddingVertical:4,paddingHorizontal:10,minWidth:150,textAlign:'center',color:'#15150F',fontSize:16}}/>
           :<Pressable onPress={()=>{setDraft(secOf(sf));setEditT('s');}}><Text style={{color:'#3B6FD8',fontSize:16}}>{'البداية: '+secOf(sf)}</Text></Pressable>}
@@ -255,12 +273,12 @@ function TrimEditor({file,c,note,onSave,onCancel}){
       {[['s','البداية'],['e','النهاية']].map(([w,lbl])=><View key={w} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',marginTop:12}}>
         <Text style={{color:c.text}}>{lbl}</Text>
         <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
-          <Pressable onPress={()=>nudge(w,10)} style={{width:44,height:36,borderRadius:10,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+10 م</Text></Pressable>
-          <Pressable onPress={()=>nudge(w,-10)} style={{width:44,height:36,borderRadius:10,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center',marginRight:8}}><Text style={{color:c.text}}>−10 م</Text></Pressable>
+          <Pressable onPress={()=>nudge(w,1000)} style={{width:44,height:40,borderRadius:10,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text}}>+1 ث</Text></Pressable>
+          <Pressable onPress={()=>nudge(w,-1000)} style={{width:44,height:40,borderRadius:10,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center',marginRight:8}}><Text style={{color:c.text}}>−1 ث</Text></Pressable>
         </View>
       </View>)}
       <View style={{flexDirection:'row-reverse',justifyContent:'space-around',marginTop:26}}>
-        <Pressable onPress={preview} style={{width:64,height:64,borderRadius:32,backgroundColor:'#1F4D36',alignItems:'center',justifyContent:'center'}}><Ionicons name={playing?'stop':'play'} size={26} color="#F3DC8A"/></Pressable>
+        <Pressable onPress={undo} disabled={!hist.length} style={{width:64,height:64,borderRadius:32,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center',marginRight:18,opacity:hist.length?1:0.4}}><Ionicons name="arrow-undo" size={24} color={c.text}/></Pressable><Pressable onPress={preview} style={{width:64,height:64,borderRadius:32,backgroundColor:'#1F4D36',alignItems:'center',justifyContent:'center'}}><Ionicons name={playing?'stop':'play'} size={26} color="#F3DC8A"/></Pressable>
       </View>
       <View style={{marginTop:26}}>
         <Pressable onPress={deleteSel} style={{borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:13,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>حذف المنطقة المحددة</Text></Pressable>
@@ -271,14 +289,17 @@ function TrimEditor({file,c,note,onSave,onCancel}){
   </View>;}
 
 // ---- شاشة التسجيل: نطاق، تسجيل، رفع، تسجيلاتي ----
-function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,onOpenFull}){
-  const [editing,setEditing]=useState(null);
+const REC_STORE={current:null};
+function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,onOpenFull,initialPhase,initialDur,editingP,setEditingP}){
+  const [editingL,setEditingL]=useState(null);
+  const editing=editingP!==undefined?editingP:editingL;
+  const setEditing=setEditingP||setEditingL;
   const cardS={backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:16,marginTop:12};
   useEffect(()=>{if(onStatus)onStatus(phase,dur);},[phase,dur]);
-  const recRef=useRef(null);
-  const [dur,setDur]=useState(0);
+  const recRef=REC_STORE;
+  const [dur,setDur]=useState(initialDur||0);
   const [bars,setBars]=useState(Array(25).fill(0.04));
-  const [phase,setPhase]=useState('idle');
+  const [phase,setPhase]=useState(initialPhase||'idle');
   const [sur,setSur]=useState(prefill?prefill.s:1),[fromA,setFromA]=useState(prefill?prefill.from:1),[toA,setToA]=useState(prefill?prefill.to:1);
   const [pickSurah,setPickSurah]=useState(false);
   const [people,setPeople]=useState([]),[tab,setTab]=useState(null),[newPerson,setNewPerson]=useState(''),[addingPerson,setAddingPerson]=useState(false);
@@ -828,7 +849,7 @@ function AppInner(){
   const dangerB={borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,alignItems:'center',marginTop:10};
   const inputS={borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right',backgroundColor:c.bg||'transparent',marginTop:10};
   const [notifs,setNotifs]=useState([]);
-  const [recMode,setRecMode]=useState('full');
+  const [recEditing,setRecEditing]=useState(null);
   const [recOpen,setRecOpen]=useState(false),[recPhase,setRecPhase]=useState('idle'),[recDur,setRecDur]=useState(0);
   const recCtrl=useRef({});
   const [myAge,setMyAge]=useState(''),[myName2,setMyName2]=useState(''),[ageInput,setAgeInput]=useState(''),[profileChecked,setProfileChecked]=useState(false);
@@ -848,6 +869,7 @@ function AppInner(){
   const setReminder=async(r)=>{const ok=await scheduleMemoReminder(r);if(ok)saveMemo({...memo,plan:{...memo.plan,reminder:r}});};
   useEffect(()=>{if(Platform.OS==='android'){Notifications.setNotificationChannelAsync('default',{name:'default',importance:Notifications.AndroidImportance.DEFAULT}).catch(()=>{});}},[]);
   const needProfile=!!user&&profileChecked&&!myName;
+  useEffect(()=>{if(view!=='rec'&&recPhase!=='idle')setRecOpen(true);},[view]);
   const pickCommAvatar=async()=>{try{const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.6});if(r.canceled||!r.assets||!r.assets[0])return;const target=selC;const u=await CM.uploadCommunityAvatar(target.id,r.assets[0].uri);setSelC(x=>x&&x.id===target.id?{...x,avatar_url:u}:x);note('تم تحديث صورة المجتمع');setTimeout(loadCom,700);}catch(e){note('تعذر رفع الصورة: '+(e.message||e));}};
   const [lgDate,setLgDate]=useState(null);
   const [mOff,setMOff]=useState({offDays:[],offDates:[]});
@@ -1132,7 +1154,7 @@ function AppInner(){
             <Pressable onPress={()=>setView('log')}><Text style={{color:c.green,fontSize:13,fontWeight:'700'}}>تعديل</Text></Pressable>
           </View>
           <Text style={{color:c.sub,textAlign:'right',marginTop:8}}>{'أنجزت '+todayPages+' من '+goal+' صفحات'}</Text>
-          <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:10,overflow:'hidden'}}><View style={{width:goalPct+'%',height:10,backgroundColor:c.green}}/></View>
+          <View style={{height:10,borderRadius:5,backgroundColor:c.gold+'66',marginTop:10,overflow:'hidden'}}><View style={{width:goalPct+'%',height:10,backgroundColor:c.green}}/></View>
           <Pressable onPress={()=>go(lastReadAny(readLog)||page)} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>{todayPages>0?'أكمل الورد':'ابدأ الورد'}</Text></Pressable>
           <Pressable onPress={()=>setView('log')} style={{marginTop:10,alignItems:'center',paddingVertical:6}}><Text style={{color:c.sub,fontSize:13}}>تسجيل قراءة يدوياً</Text></Pressable>
         </View>
@@ -1145,7 +1167,7 @@ function AppInner(){
             <Pressable onPress={()=>{resetKForm();setKCreating(true);setView('khatma');}} style={{marginTop:12,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>ابدأ ختمتك</Text></Pressable>{khatmas.length>0&&<Pressable onPress={()=>{setKDetail(false);setKCreating(false);setView('khatma');}} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>عرض ختماتي</Text></Pressable>}
           </>:<>
             <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right',marginTop:8}}>{(kh.name||'ختمة')+' • '+kst.pct+'%'}</Text>
-            <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:10,overflow:'hidden'}}><View style={{width:kst.pct+'%',height:10,backgroundColor:c.green}}/></View>
+            <View style={{height:10,borderRadius:5,backgroundColor:c.gold+'66',marginTop:10,overflow:'hidden'}}><View style={{width:kst.pct+'%',height:10,backgroundColor:c.green}}/></View>
             <Text style={{color:c.sub,textAlign:'right',marginTop:10,fontSize:13}}>{'الوقت المتوقع للإتمام: '+(kst.daily>0?Math.ceil(kst.remaining/Math.max(1,kst.daily))+' يوم':'—')}</Text>
             <Pressable onPress={()=>{setSelKh(kh.id);setKDetail(true);setKCreating(false);setView('khatma');}} style={{marginTop:12,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>متابعة الختمة</Text></Pressable>
           </>}
@@ -1249,7 +1271,7 @@ function AppInner(){
           <Text style={{color:c.sub,textAlign:'right',marginTop:4}}>{'المدة: '+kh.days+' يوم • بدأت '+kh.start}</Text>
           <View style={{marginTop:16,backgroundColor:c.head,borderRadius:22,borderWidth:1,borderColor:c.gold,padding:18}}>
             <Text style={{color:c.green,fontSize:28,fontWeight:'700'}}>{kst.pct+'%'}</Text>
-            <View style={{height:10,borderRadius:5,backgroundColor:c.band,marginTop:10,overflow:'hidden'}}><View style={{width:kst.pct+'%',height:10,backgroundColor:c.green}}/></View>
+            <View style={{height:10,borderRadius:5,backgroundColor:c.gold+'66',marginTop:10,overflow:'hidden'}}><View style={{width:kst.pct+'%',height:10,backgroundColor:c.green}}/></View>
             <View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:12}}><Text style={{color:c.sub}}>{'المقروءة: '+kst.done}</Text><Text style={{color:c.sub}}>{'المتبقي: '+kst.remaining}</Text></View>
             <Text style={{color:c.sub,textAlign:'right',marginTop:10}}>{'الأيام المتبقية: '+kst.daysLeft}</Text>
             <Text style={{color:kst.behind>0?'#B3261E':c.green,textAlign:'right',marginTop:10,fontWeight:'700'}}>{kst.behind>0?'متأخر '+kst.behind+' صفحة، الورد اليومي زاد للتعويض':'أنت على المسار'}</Text>
@@ -1667,7 +1689,7 @@ function AppInner(){
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
       {recPick&&<RecPicker title={recPick.title} items={recPick.items} c={c} onClose={()=>setRecPick(null)} onGo={(p)=>go(p)}/>}
-      <View pointerEvents={recOpen?'auto':'none'} style={recMode==='full'?{position:'absolute',top:0,left:0,right:0,bottom:0,zIndex:60,display:recOpen?'flex':'none',backgroundColor:c.bg}:{position:'absolute',left:10,right:10,bottom:100,zIndex:60,display:recOpen?'flex':'none'}}>{recMode==='full'&&<View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingTop:insets.top+12,paddingHorizontal:16,paddingBottom:10,backgroundColor:'#1F4D36'}}><Pressable onPress={()=>{if(recPhase!=='idle'){note('أوقف التسجيل أولاً');return;}setRecOpen(false);}} hitSlop={10}><Text style={{color:'#F3DC8A',fontSize:16}}>إغلاق</Text></Pressable><Text style={{color:'#F3DC8A',fontSize:18,fontWeight:'700'}}>التسجيل</Text><View style={{width:44}}/></View>}<RecScreen compact={recMode==='bar'} onOpenFull={()=>setRecMode('full')} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} onClose={()=>{if(recPhase!=='idle'){note('أوقف التسجيل أولاً');return;}setRecOpen(false);}}/></View>
+      {recOpen&&view!=='rec'&&!recEditing&&<View style={{position:'absolute',left:10,right:10,bottom:100,zIndex:60}}><RecScreen compact onClose={()=>setRecOpen(false)} onOpenFull={()=>setView('rec')} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} initialPhase={recPhase} initialDur={recDur} editingP={recEditing} setEditingP={setRecEditing}/></View>}
       {needProfile&&<Modal visible transparent animationType="fade" onRequestClose={()=>{}}>
         <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.55)',justifyContent:'center',padding:24}}>
           <View style={{backgroundColor:c.page,borderRadius:20,borderWidth:1.5,borderColor:c.gold,padding:20}}>
@@ -1687,6 +1709,7 @@ function AppInner(){
           <Pressable onPress={()=>recCtrl.current.finish&&recCtrl.current.finish()}><Ionicons name="stop" size={22} color="#B3261E"/></Pressable>
         </View>
       </View>}
+      {view==='rec'&&<RecScreen compact={false} onOpenFull={()=>setView('rec')} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} initialPhase={recPhase} initialDur={recDur} editingP={recEditing} setEditingP={setRecEditing}/>}
       {!mush&&view!=='rec'&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&view!=='memo'&&view!=='notifs'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
         <Text style={{color:c.sub,marginTop:6,textAlign:'center'}}>هذا القسم قيد البناء وسيُضاف لاحقاً</Text></View>}
@@ -1694,7 +1717,7 @@ function AppInner(){
     <View pointerEvents={show?'auto':'none'} style={{height:84+insets.bottom,opacity:show?1:0}}>
       <View style={{position:'absolute',left:12,right:12,bottom:8+insets.bottom,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
         <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="الإعدادات" ic="settings-outline"/></View>
-      <Pressable onPress={()=>{setRecMode('full');if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} onLongPress={()=>{setRecMode('bar');if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} delayLongPress={350} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:recPhase==='idle'?31:12,backgroundColor:c.band,borderWidth:3,borderColor:recPhase!=='idle'?'#B3261E':(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
+      <Pressable onPress={()=>{if(recPhase==='idle')setRecPrefill(null);setView('rec');}} onLongPress={()=>{if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} delayLongPress={350} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:recPhase==='idle'?31:12,backgroundColor:c.band,borderWidth:3,borderColor:recPhase!=='idle'?'#B3261E':(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
         {recPhase==="idle"?<Ionicons name="mic" size={30} color="#fff"/>:<View style={{width:22,height:22,borderRadius:4,backgroundColor:"#B3261E"}}/>}</Pressable></View>
     {!!toast&&<View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
 

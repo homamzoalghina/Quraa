@@ -61,7 +61,7 @@ function Line({l,fs,lh,sel,onTap,c,aw,p,fontFamily,glyphMode}){
   const base={fontFamily:fontFamily||'Hafs',fontSize:fsEff,lineHeight:Math.round(lh*0.95),writingDirection:'rtl',color:c.text,includeFontPadding:false,paddingVertical:0,paddingHorizontal:0};
   const measure={...base,fontSize:fs};
   const word=(t,s,a,g,j)=>{const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-    return <Text key={j} numberOfLines={1} onPress={m?()=>onTap(s,a,true):undefined} style={[base,{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}]}>{glyphMode?(g||t):t}</Text>;};
+    return <Text key={j} numberOfLines={1} onPress={()=>onTap(s,a,m)} style={[base,{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}]}>{glyphMode?(g||t):t}</Text>;};
   const words=l.w.map(([t,s,a,g],j)=>word(t,s,a,g,j));
   const joined=l.w.map(([t,s,a,g])=>glyphMode?(g||t):t).join(' ');
   return <View style={{height:lh,width:aw,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
@@ -79,7 +79,7 @@ function AyahLine({l,fs,lh,sel,rng,onTap,c,aw,fontFamily,glyphMode}){
   return <View style={{height:lh,width:aw,alignItems:'center',justifyContent:'center'}}>
     <Text numberOfLines={1} style={{width:aw,fontFamily:fam,fontSize:size,lineHeight:Math.round(size*1.9),includeFontPadding:false,color:c.text,writingDirection:'rtl',textAlign:'center'}}>
       {l.w.map(([t,s,a,g],j)=>{const on=(sel&&sel.s===s&&sel.a===a)||!!(rng&&rng.has(s+':'+a));const m=MARK.test(t);
-        return <Text key={j} onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{(glyphMode?(g||t):t)+(j<l.w.length-1?' ':'')}</Text>;})}
+        return <Text key={j} onPress={()=>onTap(s,a,m)} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{(glyphMode?(g||t):t)+(j<l.w.length-1?' ':'')}</Text>;})}
     </Text>
   </View>;}
 
@@ -99,7 +99,7 @@ function AyahBlock({items,fs,lh,sel,onTap,c,aw,fontFamily,glyphMode}){
     l.w.forEach(([t,s,a,g],j)=>{
       if(j>0)children.push(' ');
       const on=sel&&sel.s===s&&sel.a===a;const m=MARK.test(t);
-      children.push(<Text key={li+'-'+j} onPress={m?()=>onTap(s,a,true):undefined} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{glyphMode?(g||t):t}</Text>);
+      children.push(<Text key={li+'-'+j} onPress={()=>onTap(s,a,m)} style={{color:m?c.gold:c.text,backgroundColor:on?c.sel:undefined}}>{glyphMode?(g||t):t}</Text>);
     });
   });
   const mstyle={fontFamily:fam,fontSize:fs,writingDirection:'rtl',includeFontPadding:false,paddingVertical:0,paddingHorizontal:0};
@@ -791,7 +791,7 @@ function AppInner(){
     const t=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(t);},[]);
   const saveMarks=m=>{setMarks(m);AsyncStorage.setItem('marks',JSON.stringify(m)).catch(()=>{});};
   const go=(p,s)=>{p=Math.max(1,Math.min(604,p));setPage(p);setHl(s||null);setSel(null);setView('m');AsyncStorage.setItem('last',''+p).catch(()=>{});};
-  const onTap=(s,a,m)=>{if(!m)return;if(rngPick){setRngPick(false);setRngStart({s,a});setRngEnd(null);setSel(null);setHl({s,a});note('اضغط الآية الأخيرة');return;}if(rngStart&&!rngEnd&&!(rngStart.s===s&&rngStart.a===a)){setRngEnd({s,a});setSel(null);setHl(null);return;}setRngStart(null);setRngEnd(null);setHl({s,a});setSel({s,a});};
+  const onTap=(s,a,m)=>{if(!m&&!rngPick&&!(rngStart&&!rngEnd))return;if(rngPick){setRngPick(false);setRngStart({s,a});setRngEnd(null);setSel(null);setHl({s,a});note('اضغط الآية الأخيرة');return;}if(rngStart&&!rngEnd&&!(rngStart.s===s&&rngStart.a===a)){setRngEnd({s,a});setSel(null);setHl(null);return;}setRngStart(null);setRngEnd(null);setHl({s,a});setSel({s,a});};
   const addHist=t=>{if(t.length<2)return;const h=[t,...hist.filter(x=>x!==t)].slice(0,12);setHist(h);AsyncStorage.setItem('hist',JSON.stringify(h)).catch(()=>{});};
   const toggleWt=()=>{const v=!wt;setWt(v);AsyncStorage.setItem('wt',v?'1':'0').catch(()=>{});};
   const shotRef=useRef(null),[shot,setShot]=useState(null),[wx,setWx]=useState(false);
@@ -869,7 +869,7 @@ function AppInner(){
   const setReminder=async(r)=>{const ok=await scheduleMemoReminder(r);if(ok)saveMemo({...memo,plan:{...memo.plan,reminder:r}});};
   useEffect(()=>{if(Platform.OS==='android'){Notifications.setNotificationChannelAsync('default',{name:'default',importance:Notifications.AndroidImportance.DEFAULT}).catch(()=>{});}},[]);
   const needProfile=!!user&&profileChecked&&!myName;
-  useEffect(()=>{if(view!=='rec'&&recPhase!=='idle')setRecOpen(true);},[view]);
+  useEffect(()=>{if(view!=='m')setRecOpen(false);},[view]);
   const pickCommAvatar=async()=>{try{const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.6});if(r.canceled||!r.assets||!r.assets[0])return;const target=selC;const u=await CM.uploadCommunityAvatar(target.id,r.assets[0].uri);setSelC(x=>x&&x.id===target.id?{...x,avatar_url:u}:x);note('تم تحديث صورة المجتمع');setTimeout(loadCom,700);}catch(e){note('تعذر رفع الصورة: '+(e.message||e));}};
   const [lgDate,setLgDate]=useState(null);
   const [mOff,setMOff]=useState({offDays:[],offDates:[]});
@@ -1224,7 +1224,7 @@ function AppInner(){
            <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>اسمك وعمرك في التطبيق</Text>
            <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>الاسم يظهر على تسجيلاتك، ولازم يكون فريد لكل حساب</Text>
            <TextInput value={nameInput} onChangeText={setNameInput} placeholder="مثال: أحمد_القارئ" placeholderTextColor={c.sub} autoCapitalize="none" style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right',marginTop:10}}/>
-           <TextInput value={ageInput} onChangeText={setAgeInput} placeholder="تاريخ الميلاد: 2004-05-20" placeholderTextColor={c.sub} style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right',marginTop:8}}/>
+           <DatePick value={ageInput} onChange={setAgeInput} c={c}/>
            {ageText(ageInput)&&<Text style={{color:c.green,textAlign:'right',marginTop:6,fontWeight:'700'}}>{'العمر: '+ageText(ageInput).years+' سنة و '+ageText(ageInput).days+' يوم'}</Text>}
            <Pressable onPress={saveMyProfile} style={{marginTop:10,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:11,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>حفظ</Text></Pressable>
          </View>}
@@ -1689,14 +1689,14 @@ function AppInner(){
         <Pressable onPress={()=>setView('home')} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع</Text></Pressable>
       </ScrollView>}
       {recPick&&<RecPicker title={recPick.title} items={recPick.items} c={c} onClose={()=>setRecPick(null)} onGo={(p)=>go(p)}/>}
-      {recOpen&&view!=='rec'&&!recEditing&&<View style={{position:'absolute',left:10,right:10,bottom:100,zIndex:60}}><RecScreen compact onClose={()=>setRecOpen(false)} onOpenFull={()=>setView('rec')} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} initialPhase={recPhase} initialDur={recDur} editingP={recEditing} setEditingP={setRecEditing}/></View>}
+      
       {needProfile&&<Modal visible transparent animationType="fade" onRequestClose={()=>{}}>
         <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.55)',justifyContent:'center',padding:24}}>
           <View style={{backgroundColor:c.page,borderRadius:20,borderWidth:1.5,borderColor:c.gold,padding:20}}>
             <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>أهلاً بك في قُرّاء</Text>
             <Text style={{color:c.sub,textAlign:'right',marginTop:6,lineHeight:22}}>اكتب اسمك وتاريخ ميلادك، الاسم يظهر على تسجيلاتك ولازم يكون فريد</Text>
             <TextInput value={nameInput} onChangeText={setNameInput} placeholder="الاسم" placeholderTextColor={c.sub} autoCapitalize="none" style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right',marginTop:12}}/>
-            <TextInput value={ageInput} onChangeText={setAgeInput} placeholder="تاريخ الميلاد: 2004-05-20" placeholderTextColor={c.sub} style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right',marginTop:8}}/>
+            <DatePick value={ageInput} onChange={setAgeInput} c={c}/>
             <Pressable onPress={saveMyProfile} style={{marginTop:14,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:12,alignItems:'center'}}><Text style={{color:'#FFFFFF',fontSize:16}}>حفظ</Text></Pressable>
             <Pressable onPress={()=>signOut().catch(()=>{})} style={{marginTop:10,alignItems:'center'}}><Text style={{color:'#B3261E'}}>تسجيل الخروج</Text></Pressable>
           </View>
@@ -1717,7 +1717,7 @@ function AppInner(){
     <View pointerEvents={show?'auto':'none'} style={{height:84+insets.bottom,opacity:show?1:0}}>
       <View style={{position:'absolute',left:12,right:12,bottom:8+insets.bottom,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
         <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="الإعدادات" ic="settings-outline"/></View>
-      <Pressable onPress={()=>{if(recPhase==='idle')setRecPrefill(null);setView('rec');}} onLongPress={()=>{if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} delayLongPress={350} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:recPhase==='idle'?31:12,backgroundColor:c.band,borderWidth:3,borderColor:recPhase!=='idle'?'#B3261E':(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
+      <Pressable onPress={()=>{if(recPhase==='idle')setRecPrefill(null);setView('rec');}} onLongPress={()=>{if(view!=='m')return;if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} delayLongPress={350} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:recPhase==='idle'?31:12,backgroundColor:c.band,borderWidth:3,borderColor:recPhase!=='idle'?'#B3261E':(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
         {recPhase==="idle"?<Ionicons name="mic" size={30} color="#fff"/>:<View style={{width:22,height:22,borderRadius:4,backgroundColor:"#B3261E"}}/>}</Pressable></View>
     {!!toast&&<View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
 
@@ -1796,6 +1796,7 @@ function AppInner(){
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
           <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="استمع" f={()=>{setRecPick({title:'تسجيلات الآية '+o.a,items:allRecs.filter(x=>x.surah===o.s&&o.a>=x.fromAyah&&o.a<=x.toAyah)});closeSheet();}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
+  {recOpen&&view==='m'&&!recEditing&&<View pointerEvents="box-none" style={{position:'absolute',left:10,right:10,bottom:100,zIndex:1000,elevation:30}}><RecScreen compact onClose={()=>setRecOpen(false)} onOpenFull={()=>setView('rec')} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||(user&&user.user_metadata&&user.user_metadata.full_name)||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} initialPhase={recPhase} initialDur={recDur} editingP={recEditing} setEditingP={setRecEditing}/></View>}
   </View>;
 }
 

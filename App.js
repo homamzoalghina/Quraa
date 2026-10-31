@@ -15,7 +15,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
-import {pullAll,pushAll,pullMemo,pushMemo,getProfile,setUsername} from './sync';
+import {pullAll,pushAll,pullMemo,pushMemo,getProfile,setUsername,getRecordingRatio} from './sync';
 import * as CM from './communities';
 import PAGES from './pages.json';
 import META from './chapters.json';
@@ -151,7 +151,7 @@ function DatePick({value,onChange,c}){
   const ok=/^\d{4}-\d{2}-\d{2}$/.test(value||'');
   const parts=ok?value.split('-').map(Number):null;
   const now=new Date();
-  const years=[];for(let y=now.getFullYear()-5;y>=now.getFullYear()-100;y--)years.push(y);
+  const years=[];for(let y=now.getFullYear();y>=now.getFullYear()-100;y--)years.push(y);
   const [y,setY]=useState(parts?parts[0]:2004);
   const [m,setM]=useState(parts?parts[1]:1);
   const [d,setD]=useState(parts?parts[2]:1);
@@ -160,7 +160,7 @@ function DatePick({value,onChange,c}){
   const days=[];for(let i=1;i<=dim;i++)days.push(i);
   const label=ok?(dd+' '+MONTHS_AR[m-1]+' '+y):'اختر تاريخ الميلاد';
   const save=()=>{onChange(y+'-'+String(m).padStart(2,'0')+'-'+String(dd).padStart(2,'0'));setOpen(false);};
-  const col=(items,sel,set,lab)=><ScrollView style={{flex:1,maxHeight:260}}>{items.map(v=><Pressable key={String(v)} onPress={()=>set(v)} style={{paddingVertical:9,alignItems:'center',backgroundColor:sel===v?'#1F4D36':'transparent',borderRadius:10,marginBottom:4}}><Text style={{color:sel===v?'#F3DC8A':c.text}}>{lab?lab(v):String(v)}</Text></Pressable>)}</ScrollView>;
+  const col=(items,sel,set,lab)=><ScrollView style={{height:220}}>{items.map(v=><Pressable key={String(v)} onPress={()=>set(v)} style={{paddingVertical:9,alignItems:'center',backgroundColor:sel===v?'#1F4D36':'transparent',borderRadius:10,marginBottom:4}}><Text style={{color:sel===v?'#F3DC8A':c.text}}>{lab?lab(v):String(v)}</Text></Pressable>)}</ScrollView>;
   return <>
     <Pressable onPress={()=>{if(ok){setY(parts[0]);setM(parts[1]);setD(parts[2]);}setOpen(true);}} style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,marginTop:10}}>
       <Text style={{color:ok?c.text:c.sub,textAlign:'right',fontSize:16}}>{label}</Text>
@@ -907,6 +907,8 @@ function AppInner(){
     await Notifications.scheduleNotificationAsync({identifier:REM_ID,content:{title:'وقت الحفظ',body:'مهام حفظ اليوم بانتظارك في قُرّاء'},trigger:{type:'daily',hour:r.hour,minute:r.minute}});return true;}catch(e){note('تعذر ضبط التذكير');return false;}};
   const setReminder=async(r)=>{const ok=await scheduleMemoReminder(r);if(ok)saveMemo({...memo,plan:{...memo.plan,reminder:r}});};
   useEffect(()=>{if(Platform.OS==='android'){Notifications.setNotificationChannelAsync('default',{name:'default',importance:Notifications.AndroidImportance.DEFAULT}).catch(()=>{});}},[]);
+  const [recVoicePct,setRecVoicePct]=useState(0);
+  useEffect(()=>{if(user)getRecordingRatio().then(setRecVoicePct).catch(()=>{});},[user]);
   const needProfile=!!user&&profileChecked&&!myName;
   useEffect(()=>{if(view!=='m')setRecOpen(false);},[view]);
   const pickCommAvatar=async()=>{try{const r=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.6});if(r.canceled||!r.assets||!r.assets[0])return;const target=selC;const u=await CM.uploadCommunityAvatar(target.id,r.assets[0].uri);setSelC(x=>x&&x.id===target.id?{...x,avatar_url:u}:x);note('تم تحديث صورة المجتمع');setTimeout(loadCom,700);}catch(e){note('تعذر رفع الصورة: '+(e.message||e));}};
@@ -1276,7 +1278,7 @@ function AppInner(){
             <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{premium?'عضوية مميزة':'عضوية عادية'}</Text>
             
             <Text style={{color:c.sub,textAlign:'right',marginTop:12}}>{'أيام القراءة المتتالية: '+S.cur}</Text>
-            <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>{'نسبة القرآن المسجّلة صوتياً: '+recPct+'%'}</Text>
+            <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>{'نسبة القرآن المسجّلة صوتياً: '+recVoicePct+'%'}</Text>
           </View>
           <Pressable onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,paddingHorizontal:28}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></Pressable>
         </>:<>
@@ -1709,7 +1711,7 @@ function AppInner(){
       {view==='log'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
         <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>سجّل قراءة اليوم</Text>
         <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>اختر اليوم واكتب الصفحات اللي قرأتها</Text>
-        <View style={{marginTop:12}}><Text style={{color:c.sub,textAlign:'right',fontSize:12,marginBottom:6}}>التاريخ (مثال: 2026-10-20)</Text><TextInput value={lgDate||dstr(new Date())} onChangeText={setLgDate} placeholder="YYYY-MM-DD" placeholderTextColor={c.sub} style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,color:c.text,textAlign:'center'}}/></View>
+        <View style={{marginTop:12}}><Text style={{color:c.sub,textAlign:'right',fontSize:12,marginBottom:6}}>التاريخ</Text><DatePick value={lgDate||dstr(new Date())} onChange={setLgDate} c={c}/></View>
         <View style={{flexDirection:'row-reverse',marginTop:18}}>
           <TextInput value={lgFrom} onChangeText={setLgFrom} keyboardType="number-pad" placeholder="من صفحة" placeholderTextColor={c.sub} style={{flex:1,marginLeft:8,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,color:c.text,textAlign:'center'}}/>
           <TextInput value={lgTo} onChangeText={setLgTo} keyboardType="number-pad" placeholder="إلى صفحة" placeholderTextColor={c.sub} style={{flex:1,marginRight:8,borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,color:c.text,textAlign:'center'}}/>

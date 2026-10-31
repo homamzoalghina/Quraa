@@ -104,3 +104,10 @@ export async function setUsername(name, birth) {
   const {error} = await supabase.rpc('set_username', {p_name: name, p_birth: birth});
   if (error) throw error;
 }
+
+// ---- نسبة القرآن المسجّلة صوتياً (من السيرفر) ----
+export async function getRecordingRatio() {
+  const {data, error} = await supabase.rpc('my_recording_ratio');
+  if (error) return 0;
+  return Number(data) || 0;
+}

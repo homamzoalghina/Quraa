@@ -144,6 +144,45 @@ function parseTime(s){
   return sec;
 }
 
+// ---- اختيار تاريخ الميلاد من قائمة (يوم / شهر / سنة) ----
+const MONTHS_AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function DatePick({value,onChange,c}){
+  const [open,setOpen]=useState(false);
+  const ok=/^\d{4}-\d{2}-\d{2}$/.test(value||'');
+  const parts=ok?value.split('-').map(Number):null;
+  const now=new Date();
+  const years=[];for(let y=now.getFullYear()-5;y>=now.getFullYear()-100;y--)years.push(y);
+  const [y,setY]=useState(parts?parts[0]:2004);
+  const [m,setM]=useState(parts?parts[1]:1);
+  const [d,setD]=useState(parts?parts[2]:1);
+  const dim=new Date(y,m,0).getDate();
+  const dd=Math.min(d,dim);
+  const days=[];for(let i=1;i<=dim;i++)days.push(i);
+  const label=ok?(dd+' '+MONTHS_AR[m-1]+' '+y):'اختر تاريخ الميلاد';
+  const save=()=>{onChange(y+'-'+String(m).padStart(2,'0')+'-'+String(dd).padStart(2,'0'));setOpen(false);};
+  const col=(items,sel,set,lab)=><ScrollView style={{flex:1,maxHeight:260}}>{items.map(v=><Pressable key={String(v)} onPress={()=>set(v)} style={{paddingVertical:9,alignItems:'center',backgroundColor:sel===v?'#1F4D36':'transparent',borderRadius:10,marginBottom:4}}><Text style={{color:sel===v?'#F3DC8A':c.text}}>{lab?lab(v):String(v)}</Text></Pressable>)}</ScrollView>;
+  return <>
+    <Pressable onPress={()=>{if(ok){setY(parts[0]);setM(parts[1]);setD(parts[2]);}setOpen(true);}} style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:12,marginTop:10}}>
+      <Text style={{color:ok?c.text:c.sub,textAlign:'right',fontSize:16}}>{label}</Text>
+    </Pressable>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
+      <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.5)',justifyContent:'center',padding:20}}>
+        <View style={{backgroundColor:c.page,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:14}}>
+          <Text style={{color:c.text,fontWeight:'700',textAlign:'right',marginBottom:10,fontSize:16}}>تاريخ الميلاد</Text>
+          <View style={{flexDirection:'row-reverse'}}>
+            <View style={{flex:1,marginLeft:6}}><Text style={{color:c.sub,textAlign:'center',fontSize:12,marginBottom:4}}>اليوم</Text>{col(days,dd,setD)}</View>
+            <View style={{flex:1.4,marginLeft:6}}><Text style={{color:c.sub,textAlign:'center',fontSize:12,marginBottom:4}}>الشهر</Text>{col([1,2,3,4,5,6,7,8,9,10,11,12],m,setM,(v)=>MONTHS_AR[v-1])}</View>
+            <View style={{flex:1.2}}><Text style={{color:c.sub,textAlign:'center',fontSize:12,marginBottom:4}}>السنة</Text>{col(years,y,setY)}</View>
+          </View>
+          <View style={{flexDirection:'row-reverse',marginTop:12}}>
+            <Pressable onPress={()=>setOpen(false)} style={{flex:1,marginLeft:6,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:10,alignItems:'center'}}><Text style={{color:c.text}}>إلغاء</Text></Pressable>
+            <Pressable onPress={save} style={{flex:1,marginRight:6,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:10,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>تأكيد</Text></Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  </>;}
+
 function TrimEditor({file,c,note,onSave,onCancel}){
   const {width:W}=useWindowDimensions();
   const barW=W-40;

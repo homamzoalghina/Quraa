@@ -183,6 +183,31 @@ function DatePick({value,onChange,c}){
     </Modal>
   </>;}
 
+// ---- حفظ القص بصوت أحادي ١٦ كيلوهرتز (حجم أصغر بكثير، والتلاوة تبقى واضحة) ----
+function monoWav16kBytes(chans,sr,segs){
+  const total=segs.reduce((t,x)=>t+(x.b-x.a),0);
+  const ratio=sr/16000;
+  const outLen=Math.floor(total/ratio);
+  const buf=new ArrayBuffer(44+outLen*2);
+  const v=new DataView(buf);
+  const w=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i));};
+  w(0,'RIFF');v.setUint32(4,36+outLen*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,16000*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,outLen*2,true);
+  const nc=chans.length;
+  let pos=0,j=0,acc=0,n=0;
+  const emit=()=>{if(j>=outLen)return;const m=n?acc/n:0;const x=Math.max(-1,Math.min(1,m));v.setInt16(44+j*2,x<0?x*0x8000:x*0x7FFF,true);j++;acc=0;n=0;};
+  for(const x of segs){
+    for(let i=x.a;i<x.b;i++){
+      let m=0;for(let c=0;c<nc;c++)m+=chans[c][i];
+      acc+=m/nc;n++;pos++;
+      if(pos>=(j+1)*ratio)emit();
+    }
+  }
+  if(n>0)emit();
+  return new Uint8Array(buf);
+}
+
 function TrimEditor({file,c,note,onSave,onCancel}){
   const {width:W}=useWindowDimensions();
   const barW=W-40;
@@ -244,7 +269,7 @@ function TrimEditor({file,c,note,onSave,onCancel}){
     const {sound}=await Audio.Sound.createAsync({uri:tmp});soundRef.current=sound;
     sound.setOnPlaybackStatusUpdate((st)=>{if(st.didJustFinish)setPlaying(false);});await sound.playAsync();setPlaying(true);}catch(e){note('تعذرت المعاينة');}};
   const save=async()=>{setBusy(true);try{const out=dataRef.current;const dir=FileSystem.documentDirectory+'recordings/';await FileSystem.makeDirectoryAsync(dir,{intermediates:true}).catch(()=>{});
-    const f=dir+'rec_'+Date.now()+'.wav';await FileSystem.writeAsStringAsync(f,bytesToB64(wavOf(segs)),{encoding:'base64'});
+    const f=dir+'rec_'+Date.now()+'.wav';await FileSystem.writeAsStringAsync(f,bytesToB64(monoWav16kBytes(dataRef.current.chans,dataRef.current.sr,segs)),{encoding:'base64'});
     const dur=Math.round(keptLen(segs)/out.sr*1000);onSave(f,dur);}catch(e){note('تعذر الحفظ');}setBusy(false);};
 
   // المؤشرات تتحرك بالإصبع

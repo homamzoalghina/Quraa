@@ -1,7 +1,7 @@
 name: Build APK
 on: workflow_dispatch
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,8 +16,7 @@ jobs:
       - run: npx expo install expo-av expo-document-picker expo-notifications expo-file-system react-native-audio-api
       - run: npx expo prebuild --platform android
       - run: cd android && ./gradlew assembleRelease
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: apk-${{ github.run_number }}
-          name: Qurraa build ${{ github.run_number }}
-          files: android/app/build/outputs/apk/release/*.apk
+          name: Qurraa-APK
+          path: android/app/build/outputs/apk/release/*.apk

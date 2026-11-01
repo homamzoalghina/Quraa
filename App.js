@@ -15,7 +15,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
-import {pullAll,pushAll,pullMemo,pushMemo,getProfile,setUsername,getRecordingRatio,publishRecording,unpublishRecording,fetchPublicRecordings,requestRecording,fetchMyRequests,decideRequest,fetchMyPublished} from './sync';
+import {pullAll,pushAll,pullMemo,pushMemo,getProfile,setUsername,getRecordingRatio,publishRecording,unpublishRecording,fetchPublicRecordings,requestRecording,fetchMyRequests,decideRequest,fetchMyPublished,uploadForApproval,playUrlFor,confirmDelivery} from './sync';
 import * as CM from './communities';
 import PAGES from './pages.json';
 import META from './chapters.json';
@@ -237,8 +237,26 @@ function RequestsScreen({c,note,CH}){
   const [data,setData]=useState(null);
   const load=()=>{fetchMyRequests().then(setData).catch(()=>setData({sent:[],received:[]}));};
   useEffect(()=>{load();},[]);
-  const act=async(id,dec)=>{try{await decideRequest(id,dec);note(dec==='approve'?'تمت الموافقة':dec==='reject'?'تم الرفض':'تم إلغاء الطلب');load();}
-    catch(e){note('تعذر تنفيذ الإجراء');}};
+  const act=async(r,dec)=>{
+    try{
+      if(dec==='approve'){
+        // قبل الموافقة نرفع الملف من جهازك، وإذا فشل الرفع ما تنوافق
+        const raw=await AsyncStorage.getItem('recs');const arr=JSON.parse(raw||'[]');
+        const local=arr.find(x=>x.remoteId===r.recording_id);
+        if(!local||!local.file){note('الملف غير موجود على هذا الجهاز');return;}
+        note('جاري رفع الملف...');
+        await uploadForApproval(local.file,r.recording_id);
+      }
+      await decideRequest(r.id,dec);
+      note(dec==='approve'?'تمت الموافقة':dec==='reject'?'تم الرفض':'تم إلغاء الطلب');load();
+    }catch(e){note('تعذر تنفيذ الإجراء، تأكد من الاتصال');}
+  };
+  const listen=async(r)=>{try{
+      const url=await playUrlFor(r.recordings.storage_path);
+      const {sound}=await Audio.Sound.createAsync({uri:url});
+      await sound.playAsync();
+    }catch(e){note('تعذر تشغيل التسجيل');}};
+  const confirm=async(r)=>{try{await confirmDelivery(r.id);note('تم التأكيد، الملف انحذف من السيرفر');load();}catch(e){note('تعذر التأكيد');}};
   const st={pending:'قيد الانتظار',approved:'تمت الموافقة',rejected:'مرفوض',cancelled:'ملغي',delivered:'تم التسليم'};
   const label=(r)=>{const x=r.recordings||{};const sg=CH.find(y=>y.id===x.surah);return (sg?sg.n:String(x.surah))+' ('+x.from_ayah+' - '+x.to_ayah+')';};
   const card={marginTop:10,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12};
@@ -247,10 +265,11 @@ function RequestsScreen({c,note,CH}){
     {data&&data.received.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا توجد طلبات واردة</Text>}
     {data&&data.received.map(r=><View key={r.id} style={card}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{label(r)}</Text>
+      <Text style={{color:c.text,textAlign:'right',marginTop:4,fontSize:13}}>{'الطالب: '+(r.requester_name||'مستخدم')}</Text>
       <Text style={{color:c.sub,textAlign:'right',marginTop:4,fontSize:12}}>{st[r.status]||r.status}</Text>
       {r.status==='pending'&&<View style={{flexDirection:'row-reverse',marginTop:10}}>
-        <Pressable onPress={()=>act(r.id,'approve')} style={{flex:1,marginLeft:6,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>موافقة</Text></Pressable>
-        <Pressable onPress={()=>act(r.id,'reject')} style={{flex:1,marginRight:6,borderWidth:1.5,borderColor:'#B3261E',borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:'#B3261E'}}>رفض</Text></Pressable>
+        <Pressable onPress={()=>act(r,'approve')} style={{flex:1,marginLeft:6,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>موافقة</Text></Pressable>
+        <Pressable onPress={()=>act(r,'reject')} style={{flex:1,marginRight:6,borderWidth:1.5,borderColor:'#B3261E',borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:'#B3261E'}}>رفض</Text></Pressable>
       </View>}
     </View>)}
     <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right',marginTop:22}}>طلباتي المرسلة</Text>
@@ -258,7 +277,11 @@ function RequestsScreen({c,note,CH}){
     {data&&data.sent.map(r=><View key={r.id} style={card}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{label(r)}</Text>
       <Text style={{color:c.sub,textAlign:'right',marginTop:4,fontSize:12}}>{st[r.status]||r.status}</Text>
-      {r.status==='pending'&&<Pressable onPress={()=>act(r.id,'cancel')} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:c.text}}>إلغاء الطلب</Text></Pressable>}
+      {r.status==='approved'&&<View style={{flexDirection:'row-reverse',marginTop:10}}>
+        <Pressable onPress={()=>listen(r)} style={{flex:1,marginLeft:6,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>استماع</Text></Pressable>
+        <Pressable onPress={()=>confirm(r)} style={{flex:1,marginRight:6,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:c.text}}>تأكيد التحميل</Text></Pressable>
+      </View>}
+            {r.status==='pending'&&<Pressable onPress={()=>act(r,'cancel')} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:c.text}}>إلغاء الطلب</Text></Pressable>}
     </View>)}
   </ScrollView>;
 }
@@ -277,7 +300,7 @@ function MyPublished({c,note,CH}){
     {rows&&rows.map(r=><View key={r.id} style={{marginTop:10,borderTopWidth:0.5,borderColor:c.gold,paddingTop:10}}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{surahName(r.surah)+' ('+r.from_ayah+' - '+r.to_ayah+')'}</Text>
       <Text style={{color:c.sub,textAlign:'right',marginTop:4,fontSize:12}}>{'القارئ: '+r.reader_name+'  •  '+fmtMs(r.duration_ms)}</Text>
-      <Pressable onPress={()=>cancel(r)} style={{marginTop:8,alignSelf:'flex-end',borderWidth:1.5,borderColor:'#B3261E',borderRadius:10,paddingVertical:6,paddingHorizontal:14}}><Text style={{color:'#B3261E'}}>إلغاء النشر</Text></Pressable>
+      <Pressable onPress={()=>cancel(r)} style={{marginTop:8,alignSelf:'flex-end',minWidth:130,alignItems:'center',borderWidth:1.5,borderColor:'#B3261E',borderRadius:10,paddingVertical:7,paddingHorizontal:16}}><Text numberOfLines={1} style={{color:'#B3261E'}}>إلغاء النشر</Text></Pressable>
     </View>)}
   </View>;
 }
@@ -641,9 +664,9 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,o
         <Pressable onPress={()=>renameRec(x)} style={{marginRight:8}}><Text style={{color:c.green,fontWeight:'700'}}>حفظ</Text></Pressable>
       </View>:<Text style={{color:c.text,fontWeight:'700',textAlign:'right',marginTop:6}}>{x.name}</Text>}
       <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:2}}>{new Date(x.createdAt).toLocaleDateString('ar')+(x.durationMs?' • '+fmtMs(x.durationMs):'')}</Text>
-      <View style={{flexDirection:'row-reverse',marginTop:8}}>
-        <Pressable onPress={()=>{setEditId(x.id);setEditName(x.name);}} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>تغيير الاسم</Text></Pressable>
-        <Pressable onPress={()=>togglePublish(x)} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>{x.remoteId?'إلغاء النشر':'نشر'}</Text></Pressable>
+      <View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:8}}>
+        <Pressable onPress={()=>{setEditId(x.id);setEditName(x.name);}} style={{marginLeft:16,marginBottom:6}}><Text style={{color:c.green,fontSize:13}}>تغيير الاسم</Text></Pressable>
+        <Pressable onPress={()=>togglePublish(x)} style={{marginLeft:16,marginBottom:6}}><Text numberOfLines={1} style={{color:c.green,fontSize:13}}>{x.remoteId?'إلغاء النشر':'نشر'}</Text></Pressable>
         <Pressable onPress={()=>openTrim(x)} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>قص التسجيل</Text></Pressable>
         <Pressable onPress={()=>openRange(x)} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>تعديل النطاق</Text></Pressable>
         <Pressable onPress={()=>removeRec(x)}><Text style={{color:'#B3261E',fontSize:13}}>حذف</Text></Pressable>

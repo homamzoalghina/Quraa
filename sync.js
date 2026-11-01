@@ -1,4 +1,5 @@
 import {supabase} from './supabase';
+import * as FileSystem from 'expo-file-system/legacy';
 
 // يجيب كل بيانات المستخدم من السحابة
 export async function pullAll() {
@@ -172,7 +173,7 @@ export async function requestRecording(recordingId) {
 export async function fetchMyRequests() {
   const me = await currentUserId();
   if (!me) return {sent: [], received: []};
-  const sel = 'id,status,created_at,requester_id,recording_id,recordings!inner(id,name,surah,from_ayah,to_ayah,reader_name,duration_ms,owner_id)';
+  const sel = 'id,status,created_at,requester_id,requester_name,recording_id,recordings!inner(id,name,surah,from_ayah,to_ayah,reader_name,duration_ms,owner_id,storage_path)';
   const {data: sent, error: e1} = await supabase.from('recording_requests').select(sel).eq('requester_id', me).order('created_at', {ascending: false});
   if (e1) throw e1;
   const {data: received, error: e2} = await supabase.from('recording_requests').select(sel).eq('recordings.owner_id', me).order('created_at', {ascending: false});
@@ -193,4 +194,34 @@ export async function fetchMyPublished() {
     .eq('owner_id', me).eq('published', true).order('surah', {ascending: true}).order('from_ayah', {ascending: true});
   if (error) throw error;
   return data || [];
+}
+
+// ---- الرفع عند الموافقة: الملف ينرفع للـ bucket الخاص، ثم يتسجّل مساره على التسجيل ----
+const B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function b64Bytes(b64){const lk={};for(let i=0;i<B64.length;i++)lk[B64[i]]=i;const c=b64.replace(/[^A-Za-z0-9+/]/g,'');const out=new Uint8Array(Math.floor(c.length*3/4));let p=0;for(let i=0;i<c.length;i+=4){const e1=lk[c[i]],e2=lk[c[i+1]],e3=lk[c[i+2]],e4=lk[c[i+3]];out[p++]=(e1<<2)|(e2>>4);if(i+2<c.length)out[p++]=((e2&15)<<4)|(e3>>2);if(i+3<c.length)out[p++]=((e3&3)<<6)|e4;}return out.subarray(0,p);}
+export async function uploadForApproval(localFile, recordingRemoteId) {
+  const {data: {session}} = await supabase.auth.getSession();
+  const me = session && session.user && session.user.id;
+  if (!me) throw new Error('سجّل دخول أولاً');
+  const b64 = await FileSystem.readAsStringAsync(localFile, {encoding: 'base64'});
+  const bytes = b64Bytes(b64);
+  const isWav = /\.wav$/i.test(localFile);
+  const ext = isWav ? 'wav' : 'm4a';
+  const path = me + '/' + recordingRemoteId + '.' + ext;
+  const {error: upErr} = await supabase.storage.from('recordings').upload(path, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), {contentType: isWav ? 'audio/wav' : 'audio/mp4', upsert: true});
+  if (upErr) throw upErr;
+  const {error: updErr} = await supabase.from('recordings').update({storage_path: path}).eq('id', recordingRemoteId);
+  if (updErr) throw updErr;
+  return path;
+}
+// ---- رابط مؤقت للطالب بعد الموافقة ----
+export async function playUrlFor(storagePath) {
+  const {data, error} = await supabase.storage.from('recordings').createSignedUrl(storagePath, 900);
+  if (error) throw error;
+  return data.signedUrl;
+}
+// ---- الطالب يؤكد التحميل: الملف ينحذف من السيرفر ----
+export async function confirmDelivery(requestId) {
+  const {error} = await supabase.rpc('confirm_delivery', {p_request: requestId});
+  if (error) throw error;
 }

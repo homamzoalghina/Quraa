@@ -15,7 +15,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
-import {pullAll,pushAll,pullMemo,pushMemo,getProfile,setUsername,getRecordingRatio} from './sync';
+import {pullAll,pushAll,pullMemo,pushMemo,getProfile,setUsername,getRecordingRatio,publishRecording,unpublishRecording} from './sync';
 import * as CM from './communities';
 import PAGES from './pages.json';
 import META from './chapters.json';
@@ -425,6 +425,10 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,o
     const {sound}=await Audio.Sound.createAsync({uri:x.file});playerRef.current=sound;
     sound.setOnPlaybackStatusUpdate((st)=>{if(st.didJustFinish)setPlayingId(null);});await sound.playAsync();setPlayingId(x.id);}catch(e){note('تعذر تشغيل التسجيل');}};
   const stopPlay=async()=>{try{if(playerRef.current)await playerRef.current.stopAsync();}catch(e){}setPlayingId(null);};
+  const togglePublish=async(x)=>{try{
+      if(x.remoteId){await unpublishRecording(x.remoteId);saveList(list.map(y=>y.id===x.id?{...y,remoteId:null}:y));note('تم إلغاء النشر');}
+      else{const rid=await publishRecording(x);saveList(list.map(y=>y.id===x.id?{...y,remoteId:rid}:y));note('تم النشر');}
+    }catch(e){note(String(e.message||e).includes('سجّل')?'سجّل دخول أولاً':'تعذر النشر، تأكد من الاتصال');}};
   const openTrim=(x)=>{setEditing({file:x.file,mode:'edit',item:x});if(onOpenFull)onOpenFull();};
   const applyTrim=async(x)=>{if(trimE<=trimS){note('النهاية لازم تكون بعد البداية');return;}setTrimBusy(true);
     try{const r=await trimRecordingFile(x.file,trimS*1000,trimE*1000);saveList(list.map(y=>y.id===x.id?{...y,file:r.file,durationMs:r.durationMs}:y));setTrimId(null);note('تم القص وحذف الأصل');}
@@ -557,6 +561,7 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,o
       <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:2}}>{new Date(x.createdAt).toLocaleDateString('ar')+(x.durationMs?' • '+fmtMs(x.durationMs):'')}</Text>
       <View style={{flexDirection:'row-reverse',marginTop:8}}>
         <Pressable onPress={()=>{setEditId(x.id);setEditName(x.name);}} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>تغيير الاسم</Text></Pressable>
+        <Pressable onPress={()=>togglePublish(x)} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>{x.remoteId?'إلغاء النشر':'نشر'}</Text></Pressable>
         <Pressable onPress={()=>openTrim(x)} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>قص التسجيل</Text></Pressable>
         <Pressable onPress={()=>openRange(x)} style={{marginLeft:16}}><Text style={{color:c.green,fontSize:13}}>تعديل النطاق</Text></Pressable>
         <Pressable onPress={()=>removeRec(x)}><Text style={{color:'#B3261E',fontSize:13}}>حذف</Text></Pressable>

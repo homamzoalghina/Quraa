@@ -111,3 +111,27 @@ export async function getRecordingRatio() {
   if (error) return 0;
   return Number(data) || 0;
 }
+
+// ---- نشر تسجيل (بيانات فقط بدون الملف) ----
+export async function publishRecording(rec) {
+  const {data: {user}} = await supabase.auth.getUser();
+  if (!user) throw new Error('سجّل دخول أولاً');
+  const {data, error} = await supabase.from('recordings').insert({
+    owner_id: user.id,
+    surah: rec.surah,
+    from_ayah: rec.fromAyah,
+    to_ayah: rec.toAyah,
+    reader_name: rec.reader || 'أنا',
+    name: rec.name || '',
+    duration_ms: Math.round(rec.durationMs || 0),
+    storage_path: '',
+    is_main: false,
+    published: true,
+  }).select('id').single();
+  if (error) throw error;
+  return data.id;
+}
+export async function unpublishRecording(remoteId) {
+  const {error} = await supabase.from('recordings').delete().eq('id', remoteId);
+  if (error) throw error;
+}

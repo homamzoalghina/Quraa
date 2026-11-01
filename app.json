@@ -9,7 +9,7 @@
     "android": {
       "package": "com.qurraa.app",
       "adaptiveIcon": {
-        "foregroundImage": "./icon_pack/icon-foreground.png",
+        "foregroundImage": "./icon-foreground.png",
         "backgroundColor": "#FAF6EA"
       },
       "edgeToEdgeEnabled": false

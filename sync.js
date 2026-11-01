@@ -118,6 +118,9 @@ export async function publishRecording(rec) {
   const {data: {session}} = await supabase.auth.getSession();
   const user = session && session.user;
   if (!user) throw new Error('سجّل دخول أولاً');
+  const same = await supabase.from('recordings').select('id').eq('owner_id', user.id).eq('surah', rec.surah)
+    .eq('from_ayah', rec.fromAyah).eq('to_ayah', rec.toAyah).eq('reader_name', rec.reader || 'أنا').eq('published', true).limit(1);
+  if (!same.error && same.data && same.data.length) return same.data[0].id;
   const {data, error} = await supabase.from('recordings').insert({
     owner_id: user.id,
     surah: rec.surah,
@@ -125,7 +128,7 @@ export async function publishRecording(rec) {
     to_ayah: rec.toAyah,
     reader_name: rec.reader || 'أنا',
     name: rec.name || '',
-    duration_ms: Math.round(rec.durationMs || 0),
+    duration_ms: Math.round(rec.durationMs || rec.duration || 0),
     storage_path: '',
     is_main: false,
     published: true,
@@ -133,9 +136,17 @@ export async function publishRecording(rec) {
   if (error) throw error;
   return data.id;
 }
-export async function unpublishRecording(remoteId) {
+export async function unpublishRecording(remoteId, rec) {
   const {error} = await supabase.from('recordings').delete().eq('id', remoteId);
   if (error) throw error;
+  if (rec) {
+    const {data: {session}} = await supabase.auth.getSession();
+    const me = session && session.user ? session.user.id : null;
+    if (me) {
+      await supabase.from('recordings').delete().eq('owner_id', me).eq('surah', rec.surah)
+        .eq('from_ayah', rec.fromAyah).eq('to_ayah', rec.toAyah).eq('reader_name', rec.reader || 'أنا').eq('published', true);
+    }
+  }
 }
 
 // ---- الصفحة العامة للشخص: تسجيلاته المنشورة ----
@@ -171,4 +182,15 @@ export async function fetchMyRequests() {
 export async function decideRequest(requestId, decision) {
   const {error} = await supabase.rpc('decide_request', {p_request: requestId, p_decision: decision});
   if (error) throw error;
+}
+
+// ---- تسجيلاتي المنشورة (لصفحة الحساب) ----
+export async function fetchMyPublished() {
+  const me = await currentUserId();
+  if (!me) return [];
+  const {data, error} = await supabase.from('recordings')
+    .select('id,surah,from_ayah,to_ayah,reader_name,name,duration_ms')
+    .eq('owner_id', me).eq('published', true).order('surah', {ascending: true}).order('from_ayah', {ascending: true});
+  if (error) throw error;
+  return data || [];
 }

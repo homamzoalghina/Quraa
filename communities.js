@@ -2,7 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import {supabase} from './supabase';
 
 async function uid() {
-  const {data: {user}} = await supabase.auth.getUser();
+  const {data: {session}} = await supabase.auth.getSession(); const user = session && session.user;
   return user?.id || null;
 }
 export async function canCreateCommunity() {
@@ -174,7 +174,7 @@ export async function listMyInvites() {
   const {data, error} = await supabase.from('community_invites').select('id,email,community_id,status,communities(name)')
     .eq('status', 'active').gt('expires_at', new Date().toISOString());
   if (error) throw error;
-  const {data: {user}} = await supabase.auth.getUser();
+  const {data: {session}} = await supabase.auth.getSession(); const user = session && session.user;
   return (data || []).filter(x => x.email && user && x.email.toLowerCase() === (user.email || '').toLowerCase());
 }
 export async function listMembers(communityId) {

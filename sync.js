@@ -2,7 +2,7 @@ import {supabase} from './supabase';
 
 // يجيب كل بيانات المستخدم من السحابة
 export async function pullAll() {
-  const {data: {user}} = await supabase.auth.getUser();
+  const {data: {session}} = await supabase.auth.getSession(); const user = session && session.user;
   if (!user) return null;
   const [d, rl, bk, st, kh] = await Promise.all([
     supabase.from('reading_days').select('day'),
@@ -37,7 +37,7 @@ export async function pullAll() {
 
 // يرفع كل بيانات الجهاز للسحابة (بعد ما تكون مدموجة مع السحابة)
 export async function pushAll(snap) {
-  const {data: {user}} = await supabase.auth.getUser();
+  const {data: {session}} = await supabase.auth.getSession(); const user = session && session.user;
   if (!user) return;
   const uid = user.id;
 
@@ -80,14 +80,14 @@ export async function pushAll(snap) {
 
 // ---- خطة الحفظ والمراجعة ----
 export async function pullMemo() {
-  const {data: {user}} = await supabase.auth.getUser();
+  const {data: {session}} = await supabase.auth.getSession(); const user = session && session.user;
   if (!user) return null;
   const {data, error} = await supabase.from('memo_state').select('data').maybeSingle();
   if (error) throw error;
   return data?.data || null;
 }
 export async function pushMemo(memo) {
-  const {data: {user}} = await supabase.auth.getUser();
+  const {data: {session}} = await supabase.auth.getSession(); const user = session && session.user;
   if (!user) return;
   const {error} = await supabase.from('memo_state').upsert({user_id: user.id, data: memo, updated_at: new Date().toISOString()});
   if (error) throw error;
@@ -95,7 +95,7 @@ export async function pushMemo(memo) {
 
 // ---- الاسم وتاريخ الميلاد (الاسم فريد لكل حساب) ----
 export async function getProfile() {
-  const {data: {user}} = await supabase.auth.getUser();
+  const {data: {session}} = await supabase.auth.getSession(); const user = session && session.user;
   if (!user) return {username: null, birth: null};
   const {data} = await supabase.from('profiles').select('username,birth_date').eq('id', user.id).maybeSingle();
   return {username: data?.username || null, birth: data?.birth_date || null};
@@ -114,7 +114,9 @@ export async function getRecordingRatio() {
 
 // ---- نشر تسجيل (بيانات فقط بدون الملف) ----
 export async function publishRecording(rec) {
-  const {data: {user}} = await supabase.auth.getUser();
+  // getSession يقرأ الجلسة المحفوظة على الجهاز (أسرع من getUser اللي يكلّم السيرفر)
+  const {data: {session}} = await supabase.auth.getSession();
+  const user = session && session.user;
   if (!user) throw new Error('سجّل دخول أولاً');
   const {data, error} = await supabase.from('recordings').insert({
     owner_id: user.id,
@@ -133,5 +135,40 @@ export async function publishRecording(rec) {
 }
 export async function unpublishRecording(remoteId) {
   const {error} = await supabase.from('recordings').delete().eq('id', remoteId);
+  if (error) throw error;
+}
+
+// ---- الصفحة العامة للشخص: تسجيلاته المنشورة ----
+export async function fetchPublicRecordings(ownerId) {
+  const {data, error} = await supabase.from('recordings')
+    .select('id,surah,from_ayah,to_ayah,reader_name,name,duration_ms,owner_id')
+    .eq('owner_id', ownerId).eq('published', true).order('surah', {ascending: true}).order('from_ayah', {ascending: true});
+  if (error) throw error;
+  return data || [];
+}
+async function currentUserId() {
+  const {data: {session}} = await supabase.auth.getSession();
+  return session && session.user ? session.user.id : null;
+}
+export async function requestRecording(recordingId) {
+  const me = await currentUserId();
+  if (!me) throw new Error('سجّل دخول أولاً');
+  const {error} = await supabase.from('recording_requests').insert({recording_id: recordingId, requester_id: me, status: 'pending'});
+  if (error) throw error;
+}
+
+// ---- طلباتي: المرسلة والواردة ----
+export async function fetchMyRequests() {
+  const me = await currentUserId();
+  if (!me) return {sent: [], received: []};
+  const sel = 'id,status,created_at,requester_id,recording_id,recordings!inner(id,name,surah,from_ayah,to_ayah,reader_name,duration_ms,owner_id)';
+  const {data: sent, error: e1} = await supabase.from('recording_requests').select(sel).eq('requester_id', me).order('created_at', {ascending: false});
+  if (e1) throw e1;
+  const {data: received, error: e2} = await supabase.from('recording_requests').select(sel).eq('recordings.owner_id', me).order('created_at', {ascending: false});
+  if (e2) throw e2;
+  return {sent: sent || [], received: received || []};
+}
+export async function decideRequest(requestId, decision) {
+  const {error} = await supabase.rpc('decide_request', {p_request: requestId, p_decision: decision});
   if (error) throw error;
 }

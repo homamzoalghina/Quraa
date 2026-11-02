@@ -35,7 +35,7 @@ PAGES.forEach((pg,i)=>pg.forEach(l=>l.k==='a'&&l.w.forEach(([t,s,a])=>{
 const AYL=[...AY.values()];
 const recPagesOf=(x)=>{const out=new Set();AYL.forEach(y=>{if(y.s===x.surah&&y.a>=x.fromAyah&&y.a<=x.toAyah)out.add(y.p);});return [...out];};
 const MAXE=[12.44, 15.14, 17.2, 18.17, 16.61, 19.5, 18.64, 17.6, 16.87, 18.23, 17.35, 16.77, 17.08, 17.11, 16.68, 16.63, 17.35, 17.12, 19.5, 18.33, 17.29, 17.85, 17.47, 17.01, 17.08, 17.64, 20.41, 16.62, 17.82, 20.23, 16.19, 15.93, 17.7, 16.47, 17.99, 19.56, 19.41, 18.17, 17.18, 16.12, 15.83, 17.66, 16.8, 16.75, 16.2, 14.53, 17.24, 17.21, 17.18, 19.25, 17.94, 17.72, 17.43, 18.26, 17.45, 18.44, 18.1, 17.64, 17.94, 17.6, 17.32, 18.69, 18.24, 17.72, 17.89, 17.3, 15.96, 17.31, 13.59, 17.62, 18.2, 17.39, 18.61, 16.31, 17.16, 16.45, 20.14, 17.5, 14.91, 16.33, 14.6, 16.04, 16.19, 16.46, 16.9, 17.66, 20.44, 15.95, 17.86, 19.99, 17.58, 17.91, 16.14, 18.85, 15.88, 16.67, 16.03, 16.38, 16.67, 18.3, 17.3, 17.79, 18.5, 17.47, 16.93, 18.19, 19.64, 17.51, 16.84, 15.37, 17.66, 16.44, 15.85, 16.83, 15.96, 19.71, 19.82, 19.82, 17.17, 16.5, 15.08, 17.17, 19.94, 18.58, 18.05, 17.42, 20.2, 18.48, 17.96, 20.36, 18.56, 18.63, 17.81, 17.94, 19.49, 17.11, 16.77, 17.61, 18.74, 17.85, 18.0, 17.86, 18.25, 17.59, 14.39, 16.54, 16.92, 16.95, 17.4, 19.59, 17.4, 19.68, 18.06, 18.62, 18.69, 21.34, 17.55, 17.98, 16.55, 15.67, 15.78, 18.06, 17.08, 16.82, 18.01, 17.15, 17.5, 17.27, 18.28, 16.1, 15.65, 18.77, 17.08, 19.68, 17.83, 17.58, 16.87, 16.89, 17.18, 16.34, 15.5, 16.85, 17.41, 17.78, 17.03, 18.38, 17.2, 15.62, 19.29, 16.48, 15.77, 15.21, 16.51, 16.59, 14.79, 16.83, 16.57, 16.54, 18.16, 18.27, 17.15, 16.92, 18.59, 17.13, 17.09, 17.71, 16.09, 18.63, 16.78, 16.29, 18.77, 17.9, 19.52, 19.17, 18.32, 15.41, 18.84, 18.03, 19.11, 18.52, 18.57, 17.67, 18.05, 18.16, 18.24, 17.42, 18.98, 19.0, 17.18, 19.09, 17.83, 17.73, 17.2, 17.4, 17.26, 18.85, 17.28, 17.53, 19.83, 17.17, 19.04, 18.08, 17.59, 15.89, 17.91, 18.18, 17.74, 16.97, 19.02, 17.69, 20.14, 21.1, 18.85, 18.13, 15.4, 17.78, 17.61, 17.03, 17.75, 17.77, 16.59, 17.32, 18.8, 18.39, 18.01, 18.51, 17.93, 15.18, 17.08, 17.37, 17.5, 18.43, 18.77, 19.06, 17.13, 16.98, 17.28, 17.33, 16.4, 18.48, 17.46, 18.1, 19.29, 17.52, 18.42, 19.9, 18.62, 17.5, 18.65, 19.17, 17.97, 17.75, 19.13, 17.08, 16.98, 16.96, 18.62, 18.95, 18.34, 18.76, 18.37, 18.64, 19.84, 20.57, 16.24, 16.77, 19.11, 18.92, 19.27, 18.68, 16.83, 17.55, 18.19, 18.63, 17.82, 18.83, 19.17, 18.0, 18.62, 17.56, 18.92, 16.08, 18.78, 17.31, 16.26, 19.32, 17.26, 17.63, 15.84, 14.57, 18.01, 16.73, 19.1, 17.38, 16.01, 18.42, 17.82, 17.03, 15.68, 18.67, 17.12, 16.87, 19.08, 19.72, 19.93, 18.55, 17.84, 17.26, 17.83, 19.68, 18.85, 18.99, 17.79, 18.86, 20.86, 19.64, 19.96, 17.07, 18.09, 17.21, 16.67, 17.91, 16.32, 18.91, 16.93, 16.46, 19.55, 18.91, 19.16, 17.88, 19.75, 18.3, 18.24, 18.95, 18.95, 18.38, 20.64, 18.14, 18.32, 20.33, 16.77, 16.96, 19.04, 18.45, 18.78, 16.63, 18.93, 16.53, 16.79, 16.65, 17.6, 18.68, 17.54, 18.01, 17.9, 17.4, 17.43, 16.11, 16.31, 16.16, 15.79, 16.57, 17.87, 17.01, 18.57, 16.82, 17.19, 17.91, 18.86, 17.17, 18.55, 18.77, 18.59, 17.49, 18.78, 17.45, 17.26, 17.35, 18.8, 18.04, 17.66, 16.64, 18.54, 16.95, 17.58, 18.36, 18.67, 17.65, 18.09, 17.18, 17.78, 18.32, 18.73, 19.67, 18.86, 17.45, 18.23, 16.74, 18.85, 17.23, 17.62, 17.49, 17.9, 18.01, 17.1, 19.97, 19.77, 18.3, 18.79, 17.17, 17.96, 19.62, 20.21, 20.12, 20.48, 18.84, 19.74, 19.95, 18.48, 19.54, 18.12, 16.77, 18.0, 17.56, 17.93, 16.74, 17.58, 18.08, 16.49, 18.36, 16.51, 16.66, 15.66, 16.65, 16.82, 16.8, 18.51, 17.89, 19.51, 17.07, 18.62, 17.37, 18.03, 17.68, 16.53, 19.39, 19.89, 17.78, 18.58, 17.43, 18.06, 18.55, 17.23, 17.16, 19.43, 17.71, 18.73, 16.83, 20.36, 17.72, 20.56, 19.94, 19.38, 19.71, 18.48, 18.07, 20.46, 19.77, 16.85, 17.94, 19.08, 18.93, 18.68, 18.02, 18.82, 19.86, 18.53, 18.89, 20.36, 18.87, 19.24, 19.17, 19.15, 19.35, 19.17, 19.43, 19.18, 18.91, 19.17, 19.45, 16.98, 19.12, 18.97, 19.14, 19.84, 19.86, 19.23, 19.04, 19.98, 17.57, 17.71, 18.69, 19.24, 21.09, 17.95, 18.4, 17.46, 16.78, 19.2, 20.07, 18.36, 21.57, 18.44, 18.28, 16.86, 19.86, 17.05, 18.25, 20.1, 19.5, 17.11, 20.19, 19.15, 19.12, 21.53, 21.24, 20.7, 20.64, 20.26, 21.94, 19.32, 19.6, 18.85, 19.58, 20.63, 21.54, 21.62, 21.55, 21.53, 18.47, 19.0, 20.35, 19.34, 20.26, 21.69, 20.06, 19.62, 20.71, 19.24, 19.06, 21.35, 19.09, 19.18, 19.64, 20.3, 18.96, 22.27, 18.22, 18.74, 16.72, 17.88, 14.67, 16.35, 14.24];
-const NAMES={pub:'الصفحة العامة',reqs:'طلباتي',khatma:'ختمتي',voice:'قرآني بصوتي',home:'الرئيسية',rec:'التسجيل',com:'المجتمعات',more:'المزيد',s:'البحث',b:'علاماتي المرجعية',streak:'الستريك'};
+const NAMES={pub:'الصفحة العامة',reqs:'الطلبات',khatma:'ختمتي',voice:'قرآني بصوتي',home:'الرئيسية',rec:'التسجيل',com:'المجتمعات',more:'المزيد',s:'البحث',b:'علاماتي المرجعية',streak:'الستريك'};
 const MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 const WD=['سبت','أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة'];
 const SN=i=>CH[i-1].n.replace(/آ/g,'ءَا');
@@ -214,9 +214,9 @@ function PublicProfile({userId,pubName,c,note,CH,onBack}){
   const [asked,setAsked]=useState({});
   useEffect(()=>{fetchPublicRecordings(userId).then(setItems).catch(()=>setItems([]));},[userId]);
   const surahName=(n)=>{const x=CH.find(y=>y.id===n);return x?x.n:String(n);};
-  const ask=async(r)=>{try{await requestRecording(r.id);setAsked(p=>({...p,[r.id]:true}));note('تم إرسال الطلب');}
+  const ask=async(r)=>{try{const rid=await requestRecording(r.id);setAsked(p=>({...p,[r.id]:rid||true}));note('تم إرسال الطلب');}
     catch(e){const m=String(e.message||e);note(m.includes('duplicate')||m.includes('unique')?'طلبت هذا التسجيل سابقاً':(m.includes('سجّل')?'سجّل دخول أولاً':'تعذر إرسال الطلب'));}};
-  return <ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
+  return <FadeIn><ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
     <Pressable onPress={onBack}><Text style={{color:c.green,fontSize:16}}>رجوع</Text></Pressable>
     <Text style={{color:c.text,fontSize:20,fontWeight:'700',textAlign:'right',marginTop:10}}>{pubName||'عضو'}</Text>
     <Text style={{color:c.sub,textAlign:'right',marginTop:4}}>التسجيلات المنشورة</Text>
@@ -225,15 +225,15 @@ function PublicProfile({userId,pubName,c,note,CH,onBack}){
     {items&&items.map(r=><View key={r.id} style={{marginTop:12,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:14}}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{surahName(r.surah)+' ('+r.from_ayah+' - '+r.to_ayah+')'}</Text>
       <Text style={{color:c.sub,textAlign:'right',marginTop:4,fontSize:12}}>{'القارئ: '+r.reader_name+'  •  '+fmtMs(r.duration_ms)}</Text>
-      <Pressable disabled={!!asked[r.id]} onPress={()=>ask(r)} style={{marginTop:10,backgroundColor:asked[r.id]?c.sub:'#1F4D36',borderRadius:12,paddingVertical:10,alignItems:'center'}}>
-        <Text style={{color:'#FFFFFF'}}>{asked[r.id]?'تم إرسال الطلب':'طلب الحصول على التسجيل'}</Text>
+      <Pressable onPress={()=>{if(asked[r.id]){const rid=asked[r.id];decideRequest(rid,'cancel').then(()=>{setAsked(p=>{const n={...p};delete n[r.id];return n;});note('تم إلغاء الطلب');}).catch(()=>note('تعذر إلغاء الطلب'));}else ask(r);}} style={{marginTop:10,backgroundColor:asked[r.id]?'transparent':'#1F4D36',borderWidth:asked[r.id]?1.5:0,borderColor:'#B3261E',borderRadius:12,paddingVertical:10,alignItems:'center'}}>
+        <Text style={{color:asked[r.id]?'#B3261E':'#FFFFFF'}}>{asked[r.id]?'إلغاء الطلب':'طلب الحصول على التسجيل'}</Text>
       </Pressable>
     </View>)}
-  </ScrollView>;
+  </ScrollView></FadeIn>;
 }
 
 // ---- طلباتي: الواردة (تقبل أو ترفض) والمرسلة (تقدر تلغي المعلّقة) ----
-function RequestsScreen({c,note,CH}){
+function RequestsScreen({c,note,CH,mode}){
   const [data,setData]=useState(null);
   const load=()=>{fetchMyRequests().then(setData).catch(()=>setData({sent:[],received:[]}));};
   useEffect(()=>{load();},[]);
@@ -260,8 +260,8 @@ function RequestsScreen({c,note,CH}){
   const st={pending:'قيد الانتظار',approved:'تمت الموافقة',rejected:'مرفوض',cancelled:'ملغي',delivered:'تم التسليم'};
   const label=(r)=>{const x=r.recordings||{};const sg=CH.find(y=>y.id===x.surah);return (sg?sg.n:String(x.surah))+' ('+x.from_ayah+' - '+x.to_ayah+')';};
   const card={marginTop:10,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12};
-  return <ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
-    <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>الطلبات الواردة</Text>
+  return <FadeIn><ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
+    {mode!=='sent'&&<><Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>الطلبات الواردة</Text>
     {data&&data.received.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لا توجد طلبات واردة</Text>}
     {data&&data.received.map(r=><View key={r.id} style={card}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{label(r)}</Text>
@@ -272,7 +272,8 @@ function RequestsScreen({c,note,CH}){
         <Pressable onPress={()=>act(r,'reject')} style={{flex:1,marginRight:6,borderWidth:1.5,borderColor:'#B3261E',borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:'#B3261E'}}>رفض</Text></Pressable>
       </View>}
     </View>)}
-    <Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right',marginTop:22}}>طلباتي المرسلة</Text>
+    </>}
+    {mode!=='received'&&<><Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right',marginTop:22}}>الطلبات المرسلة</Text>
     {data&&data.sent.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لم ترسل أي طلب</Text>}
     {data&&data.sent.map(r=><View key={r.id} style={card}>
       <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{label(r)}</Text>
@@ -283,7 +284,8 @@ function RequestsScreen({c,note,CH}){
       </View>}
             {r.status==='pending'&&<Pressable onPress={()=>act(r,'cancel')} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:c.text}}>إلغاء الطلب</Text></Pressable>}
     </View>)}
-  </ScrollView>;
+    </>}
+  </ScrollView></FadeIn>;
 }
 
 // ---- تسجيلاتي المنشورة (تظهر في الحساب، ويمكن إلغاء نشرها من هنا) ----
@@ -303,6 +305,19 @@ function MyPublished({c,note,CH}){
       <Pressable onPress={()=>cancel(r)} style={{marginTop:8,alignSelf:'flex-end',minWidth:130,alignItems:'center',borderWidth:1.5,borderColor:'#B3261E',borderRadius:10,paddingVertical:7,paddingHorizontal:16}}><Text numberOfLines={1} style={{color:'#B3261E'}}>إلغاء النشر</Text></Pressable>
     </View>)}
   </View>;
+}
+
+// ---- حركة ظهور ناعمة لكل شاشة (تطلع تدريجياً وتصعد شوي) ----
+function FadeIn({children}){
+  const op=useRef(new Animated.Value(0)).current;
+  const ty=useRef(new Animated.Value(14)).current;
+  useEffect(()=>{
+    Animated.parallel([
+      Animated.timing(op,{toValue:1,duration:300,useNativeDriver:true}),
+      Animated.timing(ty,{toValue:0,duration:300,useNativeDriver:true}),
+    ]).start();
+  },[]);
+  return <Animated.View style={{flex:1,opacity:op,transform:[{translateY:ty}]}}>{children}</Animated.View>;
 }
 
 function TrimEditor({file,c,note,onSave,onCancel}){
@@ -1025,6 +1040,7 @@ function AppInner(){
   const [notifs,setNotifs]=useState([]);
   const [recEditing,setRecEditing]=useState(null);
   const [pubUser,setPubUser]=useState(null);
+  const [reqMode,setReqMode]=useState('received');
   const [myPub,setMyPub]=useState([]);
   const loadMyPub=()=>{AsyncStorage.getItem('recs').then(v=>{const a=v?JSON.parse(v):[];setMyPub(a.filter(x=>x.remoteId&&x.remoteId!=='pending'));}).catch(()=>setMyPub([]));};
   useEffect(()=>{if(view==='account')loadMyPub();},[view]);
@@ -1303,7 +1319,7 @@ function AppInner(){
         renderItem={({item})=><Pressable onPress={()=>go(item.page,item.a?{s:item.s,a:item.a}:null)} onLongPress={()=>{saveMarks(marks.filter(m=>m!==item));note('حُذفت العلامة');}} style={{padding:14,borderBottomWidth:0.5,borderColor:c.sub}}>
           <Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{item.t}{item.a?' · آية '+item.a:''} · صفحة {item.page}</Text></Pressable>}/>}
       {view==='streak'&&<Streak/>}
-      {view==='home'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
+      {view==='home'&&<FadeIn><ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
         {/* رأس الصفحة */}
         <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:4}}>
           <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
@@ -1399,8 +1415,17 @@ function AppInner(){
           </View>
           {(()=>{const b=[];if(S.cur>=7)b.push('أسبوع متواصل');if(totalPagesRead(readLog)>=100)b.push('100 صفحة');if(khatmas.some(k=>k.status==='done'))b.push('ختمة مكتملة');return b.length>0?<View style={{flexDirection:'row-reverse',flexWrap:'wrap',marginTop:14}}>{b.map(x=><View key={x} style={{backgroundColor:'#F3DC8A',borderRadius:12,paddingVertical:5,paddingHorizontal:10,marginLeft:6,marginTop:6}}><Text style={{color:'#1B1B18',fontSize:12,fontWeight:'700'}}>{x}</Text></View>)}</View>:null;})()}
         </View>
-      </ScrollView>}
-      {view==='account'&&<ScrollView contentContainerStyle={{padding:20,alignItems:'center',paddingBottom:28}}>
+      </ScrollView></FadeIn>}
+      {view==='account'&&<FadeIn><ScrollView contentContainerStyle={{padding:20,alignItems:'center',paddingBottom:28}}>
+          {user&&(()=>{const at=ageText(ageInput);const days=user.created_at?Math.max(0,Math.floor((Date.now()-new Date(user.created_at).getTime())/86400000)):null;const row=(k,v)=><View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:10}}><Text style={{color:c.sub}}>{k}</Text><Text style={{color:c.text,fontWeight:'700'}}>{v}</Text></View>;return <View style={{marginTop:6,width:'100%',backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
+            <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>معلومات الحساب</Text>
+            {row('الاسم المميز',myName||'لم يُحدد بعد')}
+            {row('العمر',at?(at.years+' سنة و '+at.days+' يوم'):'غير محدد')}
+            {row('حساب جوجل',user.email||'—')}
+            {row('عمر الحساب',days!==null?(days+' يوم'):'—')}
+            {row('نوع العضوية','مجانية')}
+          </View>;})()}
+          
          {user&&myPub.length>0&&<View style={{marginTop:14,width:'100%',backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}><Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>تسجيلاتي المنشورة</Text>{myPub.map(x=><View key={x.id} style={{marginTop:10,borderTopWidth:0.5,borderColor:c.gold,paddingTop:10}}><Text style={{color:c.text,textAlign:'right',fontWeight:'700'}}>{(CH.find(y=>y.id===x.surah)||{n:''}).n+' ('+x.fromAyah+' - '+x.toAyah+')'}</Text><Pressable onPress={()=>unpubFromAccount(x)} style={{marginTop:8,borderWidth:1.5,borderColor:'#B3261E',borderRadius:12,paddingVertical:8,alignItems:'center'}}><Text style={{color:'#B3261E'}}>إلغاء النشر</Text></Pressable></View>)}</View>}
            {user&&<View style={{marginTop:14,width:'100%',backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
            <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>اسمك وتاريخ ميلادك في التطبيق</Text>
@@ -1428,8 +1453,8 @@ function AppInner(){
           <Pressable onPress={()=>signInWithGoogle().then(x=>{if(x)note('تم تسجيل الدخول');}).catch(e=>note('تعذر تسجيل الدخول: '+(e.message||e)))} style={{marginTop:18,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:13,paddingHorizontal:26,flexDirection:'row-reverse',alignItems:'center'}}><Ionicons name="logo-google" size={20} color="#FFFFFF"/><Text style={{color:'#FFFFFF',fontSize:16,marginRight:10}}>تسجيل الدخول بـ Google</Text></Pressable>
         </>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:16,padding:8}}><Text style={{color:c.green,fontSize:15}}>رجوع</Text></Pressable>
-      </ScrollView>}
-      {view==='khatma'&&<ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
+      </ScrollView></FadeIn>}
+      {view==='khatma'&&<FadeIn><ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
         {kCreating?<>
           <Text style={{color:c.text,fontSize:22,fontWeight:'700',textAlign:'right',marginTop:6}}>{kEdit?'تعديل الختمة':'ختمة جديدة'}</Text>
           <TextInput value={kName} onChangeText={setKName} placeholder="اسم الختمة" placeholderTextColor={c.sub} style={{marginTop:14,borderWidth:1,borderColor:c.gold,borderRadius:14,padding:12,color:c.text,textAlign:'right'}}/>
@@ -1488,8 +1513,8 @@ function AppInner(){
           </View>}
         </>}
         <Pressable onPress={()=>{if(kDetail||kCreating){setKDetail(false);setKCreating(false);setKEdit(null);}else{setView('home');}}} style={{marginTop:20,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>{(kDetail||kCreating)?'رجوع إلى ختماتي':'رجوع إلى الرئيسية'}</Text></Pressable>
-      </ScrollView>}
-      {view==='com'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
+      </ScrollView></FadeIn>}
+      {view==='com'&&<FadeIn><ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
         <View style={{backgroundColor:'#1F4D36',borderRadius:24,borderWidth:1.5,borderColor:c.gold,padding:20}}>
           <Text style={{color:'#F3DC8A',fontSize:24,fontWeight:'700',textAlign:'right'}}>المجتمعات</Text>
           <Text style={{color:'#E9E4D0',textAlign:'right',marginTop:6,lineHeight:22}}>تواصل مع من يقرأ معك، وشارك تجربتك في القراءة</Text>
@@ -1573,7 +1598,7 @@ function AppInner(){
           </>}
         </>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:24,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع إلى الرئيسية</Text></Pressable>
-      </ScrollView>}
+      </ScrollView></FadeIn>}
       {view==='comd'&&selC&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
         <View style={{backgroundColor:'#1F4D36',borderRadius:24,borderWidth:1.5,borderColor:c.gold,padding:20,alignItems:'center'}}>
           <CAvatar u={selC.avatar_url} n={selC.name} s={84}/>
@@ -1709,22 +1734,24 @@ function AppInner(){
         </>}
         <Pressable onPress={()=>openCom(selC)} style={{marginTop:24,padding:8}}><Text style={{color:c.green,textAlign:'center'}}>رجوع إلى المجتمع</Text></Pressable>
       </ScrollView>}
-      {view==='more'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:28}}>
+      {view==='more'&&<FadeIn><ScrollView contentContainerStyle={{padding:18,paddingBottom:28}}>
         <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:6}}>
-          <Text style={{color:c.text,fontSize:24,fontWeight:'700',textAlign:'right'}}>الإعدادات</Text>
-          <Ionicons name="settings-outline" size={26} color={c.green}/>
+          <Text style={{color:c.text,fontSize:24,fontWeight:'700',textAlign:'right'}}>المزيد</Text>
+          <Ionicons name="ellipsis-horizontal" size={26} color={c.green}/>
         </View>
-        <Pressable onPress={()=>setView('account')} style={{marginTop:20,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>حسابي</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
+        <Pressable onPress={()=>setView('account')} style={{marginTop:20,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><View style={{flexDirection:'row-reverse',alignItems:'center'}}>{user&&user.user_metadata&&user.user_metadata.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:40,height:40,borderRadius:20,marginLeft:12}}/>:<View style={{width:40,height:40,borderRadius:20,marginLeft:12,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="person" size={20} color={c.gold}/></View>}<Text style={{color:c.text,fontSize:16,fontWeight:'700'}}>{myName||'حسابي'}</Text></View><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
+        <Pressable onPress={()=>{setReqMode('received');setView('reqs');}} style={{marginTop:12,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الطلبات الواردة</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
+        <Pressable onPress={()=>{setReqMode('sent');setView('reqs');}} style={{marginTop:12,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الطلبات المرسلة</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
                 <View style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
           <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>المظهر</Text>
           <View style={{flexDirection:'row-reverse',marginTop:10}}>
-            {[['light','نهاري'],['dark','ليلي'],['system','النظام']].map(([k,l])=><Pressable key={k} onPress={()=>{setThemeMode(k);AsyncStorage.setItem('theme',k).catch(()=>{});saveMemo({...memo,theme:k});}} style={chipS(themeMode===k)}><Text style={{color:themeMode===k?'#FFFFFF':c.text}}>{l}</Text></Pressable>)}
+            {[['dark','ليلي'],['light','نهاري'],['system','تلقائي']].map(([k,l])=><Pressable key={k} onPress={()=>{setThemeMode(k);AsyncStorage.setItem('theme',k).catch(()=>{});saveMemo({...memo,theme:k});}} style={chipS(themeMode===k)}><Text style={{color:themeMode===k?'#FFFFFF':c.text}}>{l}</Text></Pressable>)}
           </View>
         </View>
         <Pressable onPress={()=>setView('notifs')} style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الإشعارات</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></Pressable>
         {user&&<Pressable onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:16,paddingVertical:13,alignItems:'center'}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></Pressable>}
         <Pressable onPress={()=>setView('home')} style={{marginTop:14,padding:10,alignItems:'center'}}><Text style={{color:c.green}}>رجوع إلى الرئيسية</Text></Pressable>
-      </ScrollView>}
+      </ScrollView></FadeIn>}
       {view==='notifs'&&<ScrollView contentContainerStyle={{padding:18,paddingBottom:28}}>
         <Text style={{color:c.text,fontSize:24,fontWeight:'700',textAlign:'right',marginTop:6}}>الإشعارات</Text>
         {!user&&<Text style={{color:c.sub,textAlign:'right',marginTop:10}}>سجّل دخولك لعرض الإشعارات</Text>}
@@ -1893,7 +1920,7 @@ function AppInner(){
         </View>
       </View>}
       {view==='pub'&&pubUser&&<PublicProfile userId={pubUser.id} pubName={pubUser.name} c={c} note={note} CH={CH} onBack={()=>setView('com')}/>}
-      {view==='reqs'&&<RequestsScreen c={c} note={note} CH={CH}/>}
+      {view==='reqs'&&<RequestsScreen c={c} note={note} CH={CH} mode={reqMode}/>}
       {view==='rec'&&<RecScreen compact={false} onOpenFull={()=>setView('rec')} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} initialPhase={recPhase} initialDur={recDur} editingP={recEditing} setEditingP={setRecEditing}/>}
       {!mush&&view!=='rec'&&view!=='streak'&&view!=='home'&&view!=='account'&&view!=='log'&&view!=='khatma'&&view!=='com'&&view!=='comd'&&view!=='grp'&&view!=='more'&&view!=='memo'&&view!=='notifs'&&view!=='pub'&&view!=='reqs'&&<View style={{flex:1,alignItems:'center',justifyContent:'center',padding:30}}>
         <Ionicons name="construct-outline" size={44} color={c.gold}/><Text style={{color:c.text,fontSize:18,marginTop:12}}>{NAMES[view]}</Text>
@@ -1901,7 +1928,7 @@ function AppInner(){
     </View>
     <View pointerEvents={show?'auto':'none'} style={{height:84+insets.bottom,opacity:show?1:0}}>
       <View style={{position:'absolute',left:12,right:12,bottom:8+insets.bottom,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
-        <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="الإعدادات" ic="settings-outline"/></View>
+        <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="المزيد" ic="ellipsis-horizontal"/></View>
       <Pressable onPress={()=>{if(recPhase==='idle')setRecPrefill(null);setView('rec');}} onLongPress={()=>{if(view!=='m')return;if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} delayLongPress={350} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:recPhase==='idle'?31:12,backgroundColor:c.band,borderWidth:3,borderColor:recPhase!=='idle'?'#B3261E':(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
         {recPhase==="idle"?<Ionicons name="mic" size={30} color="#fff"/>:<View style={{width:22,height:22,borderRadius:4,backgroundColor:"#B3261E"}}/>}</Pressable></View>
     {!!toast&&<View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View>}
@@ -1913,7 +1940,6 @@ function AppInner(){
           <Item ic="bookmark-outline" t="إضافة علامة مرجعية" sub="حفظ موضع القراءة الحالي" f={()=>{setView('m');togglePage();}}/>
           <Item ic="bookmarks-outline" t="علاماتي المرجعية" sub="عرض العلامات المحفوظة" f={()=>setView('b')}/>
           <Item ic={memo.pages[page]?'close-circle-outline':'school-outline'} t={memo.pages[page]?'إلغاء حفظ الصفحة':'تم حفظ الصفحة'} sub={memo.pages[page]?'حذف هذه الصفحة من المحفوظ':'تسجيل حفظ هذه الصفحة وجودتها'} f={()=>{if(memo.pages[page]){unmemorize([page]);}else{setMemoPgQ('100');setMemoPgOpen(true);}}}/>
-          <Item ic="mail-outline" t="طلباتي على التسجيلات" sub="الواردة والمرسلة" f={()=>{setView('reqs');}}/>
           <Item ic="resize-outline" t="تحديد نطاق" sub="اضغط الآية الأولى ثم الأخيرة" f={()=>{setRngPick(true);setRngStart(null);setRngEnd(null);note('اضغط الآية الأولى');}}/>
           <Item ic="share-social-outline" t="مشاركة الصفحة" sub="صورة الصفحة مع السورة والجزء" f={()=>pageFlow(page,'سورة '+SN(sn)+' · الجزء '+cj+' · الصفحة '+page)}/>
         </View></Pressable></Modal>

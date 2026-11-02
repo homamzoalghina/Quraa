@@ -1,4 +1,5 @@
 import {supabase} from './supabase';
+import {Audio} from 'expo-av';
 import * as FileSystem from 'expo-file-system/legacy';
 
 // يجيب كل بيانات المستخدم من السحابة
@@ -104,6 +105,8 @@ export async function getProfile() {
 export async function setUsername(name, birth) {
   const {error} = await supabase.rpc('set_username', {p_name: name, p_birth: birth});
   if (error) throw error;
+  // الاسم المميز يصير هو الاسم اللي يطلع بالمجتمعات
+  await supabase.rpc('sync_community_names', {p_name: name}).catch(() => {});
 }
 
 // ---- نسبة القرآن المسجّلة صوتياً (من السيرفر) ----
@@ -114,11 +117,26 @@ export async function getRecordingRatio() {
 }
 
 // ---- نشر تسجيل (بيانات فقط بدون الملف) ----
+async function fileDurationMs(file) {
+  try {
+    const {sound, status} = await Audio.Sound.createAsync({uri: file}, {shouldPlay: false});
+    const d = (status && status.durationMillis) || 0;
+    await sound.unloadAsync();
+    return d;
+  } catch (e) { return 0; }
+}
 export async function publishRecording(rec) {
   // getSession يقرأ الجلسة المحفوظة على الجهاز (أسرع من getUser اللي يكلّم السيرفر)
   const {data: {session}} = await supabase.auth.getSession();
   const user = session && session.user;
   if (!user) throw new Error('سجّل دخول أولاً');
+  // لو هذا التسجيل منشور أصلاً، ما ننشره مرة ثانية
+  const {data: dup} = await supabase.from('recordings').select('id')
+    .eq('owner_id', user.id).eq('published', true).eq('surah', rec.surah)
+    .eq('from_ayah', rec.fromAyah).eq('to_ayah', rec.toAyah).eq('name', rec.name || '').limit(1);
+  if (dup && dup.length) return dup[0].id;
+  let dur = Math.round(rec.durationMs || 0);
+  if (!dur && rec.file) dur = await fileDurationMs(rec.file);
   const same = await supabase.from('recordings').select('id').eq('owner_id', user.id).eq('surah', rec.surah)
     .eq('from_ayah', rec.fromAyah).eq('to_ayah', rec.toAyah).eq('reader_name', rec.reader || 'أنا').eq('published', true).limit(1);
   if (!same.error && same.data && same.data.length) return same.data[0].id;
@@ -165,8 +183,9 @@ async function currentUserId() {
 export async function requestRecording(recordingId) {
   const me = await currentUserId();
   if (!me) throw new Error('سجّل دخول أولاً');
-  const {error} = await supabase.from('recording_requests').insert({recording_id: recordingId, requester_id: me, status: 'pending'});
+  const {data, error} = await supabase.from('recording_requests').insert({recording_id: recordingId, requester_id: me, status: 'pending'}).select('id').single();
   if (error) throw error;
+  return data.id;
 }
 
 // ---- طلباتي: المرسلة والواردة ----
@@ -193,7 +212,11 @@ export async function fetchMyPublished() {
     .select('id,surah,from_ayah,to_ayah,reader_name,name,duration_ms')
     .eq('owner_id', me).eq('published', true).order('surah', {ascending: true}).order('from_ayah', {ascending: true});
   if (error) throw error;
-  return data || [];
+  const seen = new Set();
+  return (data || []).filter(r => {
+    const k = r.surah + '|' + r.from_ayah + '|' + r.to_ayah + '|' + (r.name || '');
+    if (seen.has(k)) return false; seen.add(k); return true;
+  });
 }
 
 // ---- الرفع عند الموافقة: الملف ينرفع للـ bucket الخاص، ثم يتسجّل مساره على التسجيل ----

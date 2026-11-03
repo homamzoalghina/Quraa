@@ -1130,7 +1130,7 @@ function AppInner(){
   const [myName,setMyName]=useState(''),[nameInput,setNameInput]=useState('');
   useEffect(()=>{if(!user)return;getProfile().then(p=>{setMyName(p.username||'');setNameInput(p.username||'');setAgeInput(p.birth||'');setProfileChecked(true);}).catch(()=>{setProfileChecked(true);});},[user]);
   const saveMyProfile=async()=>{const v=nameInput.trim();const b=ageInput.trim();const at=ageText(b);if(v.length<3){note('يجب أن يكون الاسم ٣ أحرف على الأقل');return;}if(!at||at.years<5||at.years>120){note('أدخل تاريخ ميلاد صحيح (مثال: 2004-05-20)');return;}
-    try{await setUsername(v,b);setMyName(v);setEditProfile(false);note('تم حفظ بياناتك');}catch(e){note(String(e.message||e).includes('taken')?'هذا الاسم مستخدم، اختر اسماً آخر':'تعذر حفظ البيانات');}};
+    try{await setUsername(v,b);setMyName(v);setEditProfile(false);note('تم حفظ بياناتك');}catch(e){const m=String(e.message||e);note(m.includes('taken')?'هذا الاسم مستخدم، اختر اسماً آخر':'تعذر حفظ البيانات: '+m.slice(0,120));}};
   const [rngPick,setRngPick]=useState(false);
   const [recPrefill,setRecPrefill]=useState(null),[recPick,setRecPick]=useState(null),[allRecs,setAllRecs]=useState([]);
   useEffect(()=>{AsyncStorage.getItem('recs').then(v=>setAllRecs(v?JSON.parse(v):[])).catch(()=>{});},[view]);
@@ -2066,7 +2066,7 @@ function AppInner(){
           <TextInput value={pin} onChangeText={setPin} keyboardType="number-pad" autoFocus style={{marginVertical:12,padding:10,borderWidth:1,borderColor:c.gold,borderRadius:10,color:c.text,textAlign:'center',fontSize:20}}/>
           <Btn l="انتقال" f={()=>{const n=parseInt(pin,10);if(n>=1&&n<=604){setPick(null);go(n);}else note('أدخل رقماً من 1 إلى 604');}}/>
           {allRecs.length>0&&<Text style={{color:c.text,textAlign:'right',fontSize:15,marginTop:14,marginBottom:6}}>الصفحات المسجّلة</Text>}
-          <ScrollView style={{maxHeight:260}}>
+          <ScrollView style={{maxHeight:300}} nestedScrollEnabled={true} keyboardShouldPersistTaps="handled">
             {Array.from(new Set(allRecs.flatMap(recPagesOf))).sort((a,b)=>a-b).map(pg=><View key={pg} style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',paddingVertical:8,borderBottomWidth:0.5,borderColor:c.sub}}>
               <BP onPress={()=>{setPick(null);go(pg);}}><Text style={{color:c.text,fontSize:16}}>{'صفحة '+pg}</Text></BP>
               <BP hitSlop={10} onPress={()=>setRecPick({title:'تسجيلات صفحة '+pg,items:allRecs.filter(x=>recPagesOf(x).includes(pg))})}><Ionicons name="play-circle-outline" size={28} color={c.green}/></BP>

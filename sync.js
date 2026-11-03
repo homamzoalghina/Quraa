@@ -143,6 +143,7 @@ export async function publishRecording(rec) {
   const {data, error} = await supabase.from('recordings').insert({
     owner_id: user.id,
     surah: rec.surah,
+    to_surah: rec.toSurah || rec.surah,
     from_ayah: rec.fromAyah,
     to_ayah: rec.toAyah,
     reader_name: rec.reader || 'أنا',
@@ -171,7 +172,7 @@ export async function unpublishRecording(remoteId, rec) {
 // ---- الصفحة العامة للشخص: تسجيلاته المنشورة ----
 export async function fetchPublicRecordings(ownerId) {
   const {data, error} = await supabase.from('recordings')
-    .select('id,surah,from_ayah,to_ayah,reader_name,name,duration_ms,owner_id')
+    .select('id,surah,to_surah,from_ayah,to_ayah,reader_name,name,duration_ms,owner_id')
     .eq('owner_id', ownerId).eq('published', true).order('surah', {ascending: true}).order('from_ayah', {ascending: true});
   if (error) throw error;
   return data || [];
@@ -192,7 +193,7 @@ export async function requestRecording(recordingId) {
 export async function fetchMyRequests() {
   const me = await currentUserId();
   if (!me) return {sent: [], received: []};
-  const sel = 'id,status,created_at,requester_id,requester_name,recording_id,recordings!inner(id,name,surah,from_ayah,to_ayah,reader_name,duration_ms,owner_id,storage_path)';
+  const sel = 'id,status,created_at,requester_id,requester_name,recording_id,recordings!inner(id,name,surah,to_surah,from_ayah,to_ayah,reader_name,duration_ms,owner_id,storage_path)';
   const {data: sent, error: e1} = await supabase.from('recording_requests').select(sel).eq('requester_id', me).order('created_at', {ascending: false});
   if (e1) throw e1;
   const {data: received, error: e2} = await supabase.from('recording_requests').select(sel).eq('recordings.owner_id', me).order('created_at', {ascending: false});
@@ -209,7 +210,7 @@ export async function fetchMyPublished() {
   const me = await currentUserId();
   if (!me) return [];
   const {data, error} = await supabase.from('recordings')
-    .select('id,surah,from_ayah,to_ayah,reader_name,name,duration_ms')
+    .select('id,surah,to_surah,from_ayah,to_ayah,reader_name,name,duration_ms')
     .eq('owner_id', me).eq('published', true).order('surah', {ascending: true}).order('from_ayah', {ascending: true});
   if (error) throw error;
   const seen = new Set();
@@ -247,4 +248,11 @@ export async function playUrlFor(storagePath) {
 export async function confirmDelivery(requestId) {
   const {error} = await supabase.rpc('confirm_delivery', {p_request: requestId});
   if (error) throw error;
+}
+
+// ---- أول يوم نشاط للحساب (من سجل القراءة) ----
+export async function getFirstActiveDay() {
+  const {data, error} = await supabase.from('reading_days').select('day').order('day', {ascending: true}).limit(1);
+  if (error || !data || !data.length) return null;
+  return data[0].day;
 }

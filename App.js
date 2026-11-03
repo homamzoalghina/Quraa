@@ -15,7 +15,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {signInWithGoogle,signOut,getCurrentUser,onAuthChange,getMembership} from './auth';
-import {pullAll,pushAll,pullMemo,pushMemo,getProfile,setUsername,getRecordingRatio,publishRecording,unpublishRecording,fetchPublicRecordings,requestRecording,fetchMyRequests,decideRequest,fetchMyPublished,uploadForApproval,playUrlFor,confirmDelivery} from './sync';
+import {pullAll,pushAll,pullMemo,pushMemo,getProfile,setUsername,getRecordingRatio,publishRecording,unpublishRecording,fetchPublicRecordings,requestRecording,fetchMyRequests,decideRequest,fetchMyPublished,uploadForApproval,playUrlFor,confirmDelivery,getFirstActiveDay} from './sync';
 import * as CM from './communities';
 import PAGES from './pages.json';
 import META from './chapters.json';
@@ -223,7 +223,7 @@ function PublicProfile({userId,pubName,c,note,CH,onBack}){
     {items===null&&<Text style={{color:c.sub,textAlign:'center',marginTop:20}}>جاري التحميل...</Text>}
     {items&&items.length===0&&<Text style={{color:c.sub,textAlign:'center',marginTop:20}}>لا توجد تسجيلات منشورة</Text>}
     {items&&items.map((r,ix)=><FadeIn key={r.id} delay={ix*70}><View style={{marginTop:12,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:14}}>
-      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{surahName(r.surah)+' ('+r.from_ayah+' - '+r.to_ayah+')'}</Text>
+      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{rangeLabel(r.surah,r.from_ayah,r.to_surah,r.to_ayah,CH)}</Text>
       <Text style={{color:c.sub,textAlign:'right',marginTop:4,fontSize:12}}>{'القارئ: '+r.reader_name+'  •  '+fmtMs(r.duration_ms)}</Text>
       <BP onPress={()=>{if(asked[r.id]){const rid=asked[r.id];decideRequest(rid,'cancel').then(()=>{setAsked(p=>{const n={...p};delete n[r.id];return n;});note('تم إلغاء الطلب');}).catch(()=>note('تعذر إلغاء الطلب'));}else ask(r);}} style={{marginTop:10,backgroundColor:asked[r.id]?'transparent':'#1F4D36',borderWidth:asked[r.id]?1.5:0,borderColor:'#B3261E',borderRadius:12,paddingVertical:10,alignItems:'center'}}>
         <Text style={{color:asked[r.id]?'#B3261E':'#FFFFFF'}}>{asked[r.id]?'إلغاء الطلب':'طلب الحصول على التسجيل'}</Text>
@@ -258,7 +258,7 @@ function RequestsScreen({c,note,CH,mode}){
     }catch(e){note('تعذر تشغيل التسجيل');}};
   const confirm=async(r)=>{try{await confirmDelivery(r.id);note('تم التأكيد، الملف انحذف من السيرفر');load();}catch(e){note('تعذر التأكيد');}};
   const st={pending:'قيد الانتظار',approved:'تمت الموافقة',rejected:'مرفوض',cancelled:'ملغي',delivered:'تم التسليم'};
-  const label=(r)=>{const x=r.recordings||{};const sg=CH.find(y=>y.id===x.surah);return (sg?sg.n:String(x.surah))+' ('+x.from_ayah+' - '+x.to_ayah+')';};
+  const label=(r)=>{const x=r.recordings||{};return rangeLabel(x.surah,x.from_ayah,x.to_surah,x.to_ayah,CH);};
   const card={marginTop:10,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12};
   return <FadeIn><ScrollView contentContainerStyle={{padding:18,paddingBottom:30}}>
     {mode!=='sent'&&<><Text style={{color:c.text,fontSize:18,fontWeight:'700',textAlign:'right'}}>الطلبات الواردة</Text>
@@ -300,7 +300,7 @@ function MyPublished({c,note,CH}){
     {rows===null&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>جاري التحميل...</Text>}
     {rows&&rows.length===0&&<Text style={{color:c.sub,textAlign:'right',marginTop:8}}>لم تنشر أي تسجيل</Text>}
     {rows&&rows.map(r=><View key={r.id} style={{marginTop:10,borderTopWidth:0.5,borderColor:c.gold,paddingTop:10}}>
-      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{surahName(r.surah)+' ('+r.from_ayah+' - '+r.to_ayah+')'}</Text>
+      <Text style={{color:c.text,fontWeight:'700',textAlign:'right'}}>{rangeLabel(r.surah,r.from_ayah,r.to_surah,r.to_ayah,CH)}</Text>
       <Text style={{color:c.sub,textAlign:'right',marginTop:4,fontSize:12}}>{'القارئ: '+r.reader_name+'  •  '+fmtMs(r.duration_ms)}</Text>
       <BP onPress={()=>cancel(r)} style={{marginTop:8,alignSelf:'flex-end',minWidth:130,alignItems:'center',borderWidth:1.5,borderColor:'#B3261E',borderRadius:10,paddingVertical:7,paddingHorizontal:16}}><Text numberOfLines={1} style={{color:'#B3261E'}}>إلغاء النشر</Text></BP>
     </View>)}
@@ -308,6 +308,14 @@ function MyPublished({c,note,CH}){
 }
 
 // ---- حركة ظهور ناعمة لكل شاشة (تطلع تدريجياً وتصعد شوي) ----
+// ---- اسم النطاق: من سورة وآية إلى سورة وآية ----
+function rangeLabel(sur,fa,tsur,ta,CH){
+  const a=CH[(sur||1)-1]?CH[(sur||1)-1].n:String(sur);
+  const b=CH[(tsur||sur||1)-1]?CH[(tsur||sur||1)-1].n:String(tsur||sur);
+  if(!tsur||tsur===sur) return a+' ('+fa+' - '+ta+')';
+  return a+' '+fa+' - '+b+' '+ta;
+}
+
 const MOTION={reduce:false};
 // ---- رقم يعدّ تصاعدياً إلى قيمته ----
 function CountUp({value,style}){
@@ -337,7 +345,7 @@ function BP(props){
   return <Pressable {...rest} style={(st)=>[typeof style==='function'?style(st):style,{transform:[{scale:(st.pressed&&!MOTION.reduce)?0.96:1}]}]}/>;
 }
 
-function FadeIn({children,delay=0}){
+function FadeIn({children,delay=0,style}){
   const op=useRef(new Animated.Value(0)).current;
   const ty=useRef(new Animated.Value(14)).current;
   useEffect(()=>{
@@ -347,7 +355,7 @@ function FadeIn({children,delay=0}){
       Animated.timing(ty,{toValue:0,duration:d,delay:MOTION.reduce?0:delay,useNativeDriver:true}),
     ]).start();
   },[]);
-  return <Animated.View style={{opacity:op,transform:[{translateY:ty}]}}>{children}</Animated.View>;
+  return <Animated.View style={[{opacity:op,transform:[{translateY:ty}]},style]}>{children}</Animated.View>;
 }
 
 function TrimEditor({file,c,note,onSave,onCancel}){
@@ -531,6 +539,10 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,o
   const playerRef=useRef(null);
   const dir=FileSystem.documentDirectory+'recordings/';
   const surah=CH[sur-1];
+  const [surTo,setSurTo]=useState(prefill?prefill.s:1);
+  const [pickEnd,setPickEnd]=useState(false);
+  const surEnd=CH[surTo-1];
+  const maxEnd=surEnd?surEnd.v:1;
   const maxA=surah?surah.v:1;
   useEffect(()=>{AsyncStorage.getItem('recs').then(v=>{if(v)setList(JSON.parse(v));}).catch(()=>{});},[]);
   useEffect(()=>()=>{try{playerRef.current&&playerRef.current.unloadAsync();}catch(e){}},[]);
@@ -553,10 +565,10 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,o
     recRef.current=recording;setDur(0);setPhase('rec');}catch(e){note('تعذر بدء التسجيل');}};
   const pause=async()=>{try{await recRef.current.pauseAsync();setPhase('paused');setBars(Array(25).fill(0.04));}catch(e){}};
   const resume=async()=>{try{await recRef.current.startAsync();setPhase('rec');}catch(e){}};
-  const finish=async()=>{try{const r=recRef.current;if(!r)return;const d=dur;await r.stopAndUnloadAsync();const uri=r.getURI();recRef.current=null;setPhase('idle');
+  const finish=async()=>{if(surTo<sur||(surTo===sur&&toA<fromA)){note('نطاق غير صحيح');return;}try{const r=recRef.current;if(!r)return;const d=dur;await r.stopAndUnloadAsync();const uri=r.getURI();recRef.current=null;setPhase('idle');
     if(!uri){note('تعذر حفظ التسجيل');return;}await ensureDir();const id=Date.now().toString();const file=dir+id+'.m4a';
     await FileSystem.copyAsync({from:uri,to:file});
-    setEditing({file,mode:'new',meta:{id,createdAt:Date.now(),surah:sur,fromAyah:fromA,toAyah:toA,name:surah.n+' '+fromA+' - '+toA,personId:tab,reader:readerOf()}});
+    setEditing({file,mode:'new',meta:{id,createdAt:Date.now(),surah:sur,toSurah:surTo,fromAyah:fromA,toAyah:toA,name:rangeLabel(sur,fromA,surTo,toA,CH),personId:tab,reader:readerOf()}});
     if(onOpenFull)onOpenFull();}catch(e){setPhase('idle');note('تعذر حفظ التسجيل');}};
   if(ctrl)ctrl.current={pause,resume,finish};
   const importFiles=async()=>{try{if(!validRange())return;const res=await DocumentPicker.getDocumentAsync({type:'audio/*',multiple:true,copyToCacheDirectory:true});
@@ -592,12 +604,12 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,o
     <Text style={{color:c.text}}>{label}</Text>
     <View style={{flexDirection:'row-reverse',alignItems:'center'}}>
       <BP onPress={()=>set(Math.min(mx,val+1))} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>+</Text></BP>
-      <Text style={{color:c.text,fontSize:17,marginHorizontal:10,minWidth:28,textAlign:'center'}}>{val}</Text>
+      <TextInput key={String(val)} defaultValue={String(val)} keyboardType="number-pad" onEndEditing={(e)=>{const n=parseInt(e.nativeEvent.text,10);if(!isNaN(n))set(Math.max(mn,Math.min(mx,n)));}} style={{color:c.text,fontSize:17,marginHorizontal:10,minWidth:56,textAlign:'center',borderWidth:1,borderColor:c.gold,borderRadius:10,paddingVertical:4,paddingHorizontal:8}}/>
       <BP onPress={()=>set(Math.max(mn,val-1))} style={{width:30,height:30,borderRadius:15,borderWidth:1.5,borderColor:c.gold,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:18}}>−</Text></BP>
     </View></View>;
 
   if(editing){
-    const finishEdit=async(f,dur)=>{try{if(editing.mode==='new'){const m=editing.meta;saveList([{id:m.id,file:f,createdAt:m.createdAt,durationMs:dur,surah:m.surah,fromAyah:m.fromAyah,toAyah:m.toAyah,name:m.name,src:'rec',main:false,personId:m.personId,reader:m.reader},...list]);await FileSystem.deleteAsync(editing.file,{idempotent:true}).catch(()=>{});}
+    const finishEdit=async(f,dur)=>{try{if(editing.mode==='new'){const m=editing.meta;saveList([{id:m.id,file:f,createdAt:m.createdAt,durationMs:dur,surah:m.surah,toSurah:m.toSurah,fromAyah:m.fromAyah,toAyah:m.toAyah,name:m.name,src:'rec',main:false,personId:m.personId,reader:m.reader},...list]);await FileSystem.deleteAsync(editing.file,{idempotent:true}).catch(()=>{});}
       else{await FileSystem.deleteAsync(editing.file,{idempotent:true}).catch(()=>{});saveList(list.map(y=>y.id===editing.item.id?{...y,file:f,durationMs:dur}:y));}
       setEditing(null);note('تم الحفظ');}catch(e){note('تعذر الحفظ');}};
     const cancelEdit=async()=>{if(editing.mode==='new')await FileSystem.deleteAsync(editing.file,{idempotent:true}).catch(()=>{});setEditing(null);};
@@ -674,8 +686,9 @@ function RecScreen({c,note,CH,prefill,readerName,ctrl,onStatus,compact,onClose,o
       <BP onPress={()=>setPickSurah(true)} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:14,paddingVertical:10,paddingHorizontal:12,flexDirection:'row-reverse',justifyContent:'space-between'}}>
         <Text style={{color:c.text}}>{surah?surah.n:''}</Text><Text style={{color:c.sub}}>تغيير</Text>
       </BP>
+      <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',marginTop:10}}><Text style={{color:c.text}}>إلى سورة</Text><BP onPress={()=>setPickEnd(true)} style={{paddingVertical:8,paddingHorizontal:14,borderWidth:1.5,borderColor:c.gold,borderRadius:12}}><Text style={{color:c.text}}>{surEnd?surEnd.n:''}</Text></BP></View><Modal visible={pickEnd} transparent animationType="fade" onRequestClose={()=>setPickEnd(false)}><BP onPress={()=>setPickEnd(false)} style={{flex:1,backgroundColor:'rgba(0,0,0,0.5)',justifyContent:'center',padding:24}}><BP onPress={()=>{}} style={{backgroundColor:c.page,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:14,maxHeight:'80%'}}><Text style={{color:c.text,fontWeight:'700',textAlign:'right',marginBottom:8}}>اختر سورة النهاية</Text><ScrollView>{CH.map(x=><BP key={x.id} onPress={()=>{setSurTo(x.id);if(x.id===sur&&toA<fromA)setToA(fromA);setPickEnd(false);}} style={{paddingVertical:10,borderBottomWidth:0.5,borderColor:c.gold}}><Text style={{color:surTo===x.id?c.green:c.text,textAlign:'right'}}>{x.id+'. '+x.n}</Text></BP>)}</ScrollView></BP></BP></Modal>
       {stepper('من آية',fromA,(v)=>{setFromA(v);if(toA<v)setToA(v);},1,maxA)}
-      {stepper('إلى آية',toA,(v)=>setToA(Math.max(v,fromA)),1,maxA)}
+      {stepper('إلى آية',toA,(v)=>setToA(Math.max(v,surTo===sur?fromA:1)),1,maxEnd)}
     </View>
 
     <View style={{...cardS,marginTop:14,alignItems:'center'}}>
@@ -1076,6 +1089,9 @@ function AppInner(){
   const [barW,setBarW]=useState(0);
   const tabX=useRef(new Animated.Value(0)).current;
   const [reduceMotion,setReduceMotion]=useState(false);
+  const [editProfile,setEditProfile]=useState(false);
+  const [firstActive,setFirstActive]=useState(null);
+  useEffect(()=>{if(user)getFirstActiveDay().then(setFirstActive).catch(()=>{});},[user]);
   const vOp=useRef(new Animated.Value(1)).current;
   const pulseSc=useRef(new Animated.Value(1)).current;
   const pulseOp=useRef(new Animated.Value(0)).current;
@@ -1110,7 +1126,7 @@ function AppInner(){
   const [myName,setMyName]=useState(''),[nameInput,setNameInput]=useState('');
   useEffect(()=>{if(!user)return;getProfile().then(p=>{setMyName(p.username||'');setNameInput(p.username||'');setAgeInput(p.birth||'');setProfileChecked(true);}).catch(()=>{setProfileChecked(true);});},[user]);
   const saveMyProfile=async()=>{const v=nameInput.trim();const b=ageInput.trim();const at=ageText(b);if(v.length<3){note('يجب أن يكون الاسم ٣ أحرف على الأقل');return;}if(!at||at.years<5||at.years>120){note('أدخل تاريخ ميلاد صحيح (مثال: 2004-05-20)');return;}
-    try{await setUsername(v,b);setMyName(v);note('تم حفظ بياناتك');}catch(e){note(String(e.message||e).includes('taken')?'هذا الاسم مستخدم، اختر اسماً آخر':'تعذر حفظ البيانات');}};
+    try{await setUsername(v,b);setMyName(v);setEditProfile(false);note('تم حفظ بياناتك');}catch(e){note(String(e.message||e).includes('taken')?'هذا الاسم مستخدم، اختر اسماً آخر':'تعذر حفظ البيانات');}};
   const [rngPick,setRngPick]=useState(false);
   const [recPrefill,setRecPrefill]=useState(null),[recPick,setRecPick]=useState(null),[allRecs,setAllRecs]=useState([]);
   useEffect(()=>{AsyncStorage.getItem('recs').then(v=>setAllRecs(v?JSON.parse(v):[])).catch(()=>{});},[view]);
@@ -1320,7 +1336,7 @@ function AppInner(){
   const Chip=({l,f,fam})=><BP onPress={f} style={{flexDirection:'row-reverse',alignItems:'center',backgroundColor:c.head,borderRadius:16,borderWidth:0.5,borderColor:c.gold,paddingVertical:7,paddingHorizontal:12}}>
     <Text style={{color:c.green,fontSize:fam?17:14,fontFamily:fam,marginLeft:4}}>{l}</Text><Ionicons name="chevron-down" size={14} color={c.green}/></BP>;
   const Tab=({k,l,ic,v})=>{const on=(v||k)===view||(k==='m'&&mush);
-    return <BP onPress={()=>setView(v||k)} style={{alignItems:'center',width:64,paddingVertical:4,borderRadius:16,borderWidth:1.5,borderColor:on?c.green:'transparent',backgroundColor:on?c.head:'transparent'}}>
+    return <BP onPress={()=>setView(v||k)} style={{alignItems:'center',width:64,paddingVertical:4,borderRadius:16,borderWidth:1.5,borderColor:'transparent',backgroundColor:'transparent'}}>
     <Ionicons name={ic} size={22} color={on?c.green:c.sub}/><Text style={{fontSize:11,color:on?c.green:c.sub}}>{l}</Text></BP>;};
   const Item=({ic,t,sub,f})=><BP onPress={()=>{setMenu(false);f();}} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:10}}>
     <View style={{width:42,height:42,borderRadius:21,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name={ic} size={20} color="#F3DC8A"/></View>
@@ -1476,43 +1492,50 @@ function AppInner(){
         </View>
       </ScrollView></FadeIn>}
       {view==='account'&&<FadeIn><ScrollView contentContainerStyle={{padding:20,alignItems:'center',paddingBottom:28}}>
-          {user&&(()=>{const at=ageText(ageInput);const days=user.created_at?Math.max(0,Math.floor((Date.now()-new Date(user.created_at).getTime())/86400000)):null;const row=(k,v)=><View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:10}}><Text style={{color:c.sub}}>{k}</Text><Text style={{color:c.text,fontWeight:'700'}}>{v}</Text></View>;return <View style={{marginTop:6,width:'100%',backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
-            <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>معلومات الحساب</Text>
-            {row('الاسم المميز',myName||'لم يُحدد بعد')}
-            {row('العمر',at?(at.years+' سنة و '+at.days+' يوم'):'غير محدد')}
-            {row('حساب جوجل',user.email||'—')}
-            {row('عمر الحساب',days!==null?(days+' يوم'):'—')}
-            {row('نوع العضوية','مجانية')}
-          </View>;})()}
-          
-         {user&&myPub.length>0&&<View style={{marginTop:14,width:'100%',backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}><Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>تسجيلاتي المنشورة</Text>{myPub.map(x=><View key={x.id} style={{marginTop:10,borderTopWidth:0.5,borderColor:c.gold,paddingTop:10}}><Text style={{color:c.text,textAlign:'right',fontWeight:'700'}}>{(CH.find(y=>y.id===x.surah)||{n:''}).n+' ('+x.fromAyah+' - '+x.toAyah+')'}</Text><BP onPress={()=>unpubFromAccount(x)} style={{marginTop:8,borderWidth:1.5,borderColor:'#B3261E',borderRadius:12,paddingVertical:8,alignItems:'center'}}><Text style={{color:'#B3261E'}}>إلغاء النشر</Text></BP></View>)}</View>}
-           {user&&<View style={{marginTop:14,width:'100%',backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
-           <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>اسمك وتاريخ ميلادك في التطبيق</Text>
-           <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:4}}>يظهر الاسم على تسجيلاتك، ويجب أن يكون فريداً لكل حساب</Text>
-           <TextInput value={nameInput} onChangeText={setNameInput} placeholder="مثال: أحمد_القارئ" placeholderTextColor={c.sub} autoCapitalize="none" style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right',marginTop:10}}/>
-           <DatePick value={ageInput} onChange={setAgeInput} c={c}/>
-           {ageText(ageInput)&&<Text style={{color:c.green,textAlign:'right',marginTop:6,fontWeight:'700'}}>{'العمر: '+ageText(ageInput).years+' سنة و '+ageText(ageInput).days+' يوم'}</Text>}
-           <BP onPress={saveMyProfile} style={{marginTop:10,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:11,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>حفظ</Text></BP>
-         </View>}
-
-        {user&&user.user_metadata?.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:110,height:110,borderRadius:55,marginTop:10}}/>:<View style={{width:110,height:110,borderRadius:55,marginTop:10,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="person" size={56} color="#F3DC8A"/></View>}
-        {user?<>
-          <Text style={{color:c.text,fontSize:22,fontWeight:'700',marginTop:14}}>{user.user_metadata?.full_name||'بدون اسم'}</Text>
-          <Text style={{color:c.sub,fontSize:14,marginTop:4}}>{user.email||''}</Text>
-          <View style={{alignSelf:'stretch',marginTop:24,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:14}}>
-            <Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{premium?'عضوية مميزة':'عضوية عادية'}</Text>
-            
-            <Text style={{color:c.sub,textAlign:'right',marginTop:12}}>{'أيام القراءة المتتالية: '+S.cur}</Text>
-            <Text style={{color:c.sub,textAlign:'right',marginTop:6}}>{'نسبة القرآن المسجّلة صوتياً: '+recVoicePct+'%'}</Text>
-          </View>
-          {user&&<MyPublished c={c} note={note} CH={CH}/>}
-           <BP onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:12,paddingHorizontal:28}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></BP>
-        </>:<>
-          <View style={{alignItems:'center',marginTop:20}}><Text style={{color:c.sub,textAlign:'center'}}>لست مسجّلاً الدخول</Text></View>
-          <BP onPress={()=>signInWithGoogle().then(x=>{if(x)note('تم تسجيل الدخول');}).catch(e=>note('تعذر تسجيل الدخول: '+(e.message||e)))} style={{marginTop:18,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:13,paddingHorizontal:26,flexDirection:'row-reverse',alignItems:'center'}}><Ionicons name="logo-google" size={20} color="#FFFFFF"/><Text style={{color:'#FFFFFF',fontSize:16,marginRight:10}}>تسجيل الدخول بـ Google</Text></BP>
-        </>}
-        <BP onPress={()=>setView('home')} style={{marginTop:16,padding:8}}><Text style={{color:c.green,fontSize:15}}>رجوع</Text></BP>
-      </ScrollView></FadeIn>}
+          {user&&(()=>{
+            const at=ageText(ageInput);
+            const pm=/^\d{4}-\d{2}-\d{2}$/.test(ageInput||'')?ageInput.split('-').map(Number):null;
+            const bday=pm?(pm[2]+' '+MONTHS_AR[pm[1]-1]+' '+pm[0]):'غير محدد';
+            const startMs=Math.min(...[user.created_at, firstActive].filter(Boolean).map(x=>new Date(x).getTime()).filter(x=>!isNaN(x)));
+            const days=isFinite(startMs)?Math.max(0,Math.floor((Date.now()-startMs)/86400000)):null;
+            const row=(k,v)=><View style={{flexDirection:'row-reverse',justifyContent:'space-between',marginTop:12}}><Text style={{color:c.sub}}>{k}</Text><Text style={{color:c.text,fontWeight:'700',flexShrink:1,textAlign:'left'}}>{v}</Text></View>;
+            const av=user.user_metadata&&user.user_metadata.avatar_url;
+            return <View style={{width:'100%',backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
+              <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+                <Text style={{color:c.text,fontSize:16,fontWeight:'700'}}>معلومات الحساب</Text>
+                <BP onPress={()=>setEditProfile(true)} hitSlop={10}><Ionicons name="pencil" size={20} color={c.green}/></BP>
+              </View>
+              <View style={{alignItems:'center',marginTop:12}}>
+                {av?<Image source={{uri:av}} style={{width:84,height:84,borderRadius:42}}/>:<View style={{width:84,height:84,borderRadius:42,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="person" size={36} color={c.gold}/></View>}
+                <Text style={{color:c.text,fontSize:18,fontWeight:'700',marginTop:8}}>{myName||'بدون اسم'}</Text>
+              </View>
+              {row('الاسم المميز',myName||'لم يُحدد بعد')}
+              {row('تاريخ الميلاد',bday)}
+              {row('العمر',at?(at.years+' سنة و '+at.days+' يوم'):'غير محدد')}
+              {row('حساب جوجل',user.email||'—')}
+              {row('عمر الحساب',days!==null?(days+' يوم'):'—')}
+              {row('نوع العضوية','مجانية')}
+            </View>;})()}
+          {!user&&<>
+            <Text style={{color:c.sub,textAlign:'center'}}>لست مسجّلاً الدخول</Text>
+            <BP onPress={()=>signInWithGoogle().then(x=>{if(x)note('تم تسجيل الدخول');}).catch(e=>note('تعذر تسجيل الدخول: '+(e.message||e)))} style={{marginTop:18,backgroundColor:'#1F4D36',borderRadius:16,paddingVertical:13,paddingHorizontal:26,flexDirection:'row-reverse',alignItems:'center'}}><Ionicons name="logo-google" size={20} color="#FFFFFF"/><Text style={{color:'#FFFFFF',fontSize:16,marginRight:10}}>تسجيل الدخول بـ Google</Text></BP>
+          </>}
+          {user&&<BP onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:22,borderWidth:1.5,borderColor:'#B3261E',borderRadius:14,paddingVertical:13,paddingHorizontal:40}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></BP>}
+          <BP onPress={()=>setView('home')} style={{marginTop:16,padding:8}}><Text style={{color:c.green,fontSize:15}}>رجوع</Text></BP>
+          <Modal visible={editProfile} transparent animationType="fade" onRequestClose={()=>setEditProfile(false)}>
+            <View style={{flex:1,backgroundColor:'rgba(0,0,0,0.55)',justifyContent:'center',padding:22}}>
+              <View style={{backgroundColor:c.page,borderRadius:20,borderWidth:1.5,borderColor:c.gold,padding:18}}>
+                <Text style={{color:c.text,fontSize:17,fontWeight:'700',textAlign:'right'}}>تعديل الاسم وتاريخ الميلاد</Text>
+                <TextInput value={nameInput} onChangeText={setNameInput} placeholder="الاسم المميز" placeholderTextColor={c.sub} autoCapitalize="none" style={{borderWidth:1,borderColor:c.gold,borderRadius:12,padding:10,color:c.text,textAlign:'right',marginTop:12}}/>
+                <DatePick value={ageInput} onChange={setAgeInput} c={c}/>
+                <View style={{flexDirection:'row-reverse',marginTop:14}}>
+                  <BP onPress={()=>setEditProfile(false)} style={{flex:1,marginLeft:6,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:10,alignItems:'center'}}><Text style={{color:c.text}}>إلغاء</Text></BP>
+                  <BP onPress={saveMyProfile} style={{flex:1,marginRight:6,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:10,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>حفظ</Text></BP>
+                </View>
+              </View>
+            </View>
+          </Modal>
+        </ScrollView></FadeIn>}
       {view==='khatma'&&<FadeIn><ScrollView contentContainerStyle={{padding:20,paddingBottom:28}}>
         {kCreating?<>
           <Text style={{color:c.text,fontSize:22,fontWeight:'700',textAlign:'right',marginTop:6}}>{kEdit?'تعديل الختمة':'ختمة جديدة'}</Text>
@@ -1801,11 +1824,13 @@ function AppInner(){
         <BP onPress={()=>setView('account')} style={{marginTop:20,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><View style={{flexDirection:'row-reverse',alignItems:'center'}}>{user&&user.user_metadata&&user.user_metadata.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:40,height:40,borderRadius:20,marginLeft:12}}/>:<View style={{width:40,height:40,borderRadius:20,marginLeft:12,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="person" size={20} color={c.gold}/></View>}<Text style={{color:c.text,fontSize:16,fontWeight:'700'}}>{myName||'حسابي'}</Text></View><Ionicons name="chevron-back" size={18} color={c.sub}/></BP>
         <BP onPress={()=>{setReqMode('received');setView('reqs');}} style={{marginTop:12,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الطلبات الواردة</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></BP>
         <BP onPress={()=>{setReqMode('sent');setView('reqs');}} style={{marginTop:12,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الطلبات المرسلة</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></BP>
+        {user&&<MyPublished c={c} note={note} CH={CH}/>}
                 <View style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
-          <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>المظهر</Text><BP onPress={()=>setReduceMotion(v=>!v)} style={{alignSelf:'flex-end',marginTop:6,paddingVertical:4,paddingHorizontal:10,borderWidth:1,borderColor:c.gold,borderRadius:10}}><Text style={{color:c.text,fontSize:12}}>{reduceMotion?'تشغيل الحركة':'تقليل الحركة'}</Text></BP>
+          <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>المظهر</Text>
           <View style={{flexDirection:'row-reverse',marginTop:10}}>
             {[['dark','ليلي'],['light','نهاري'],['system','تلقائي']].map(([k,l])=><BP key={k} onPress={()=>{setThemeMode(k);AsyncStorage.setItem('theme',k).catch(()=>{});saveMemo({...memo,theme:k});}} style={chipS(themeMode===k)}><Text style={{color:themeMode===k?'#FFFFFF':c.text}}>{l}</Text></BP>)}
           </View>
+          <BP onPress={()=>setReduceMotion(v=>!v)} style={{alignSelf:'center',marginTop:12,paddingVertical:8,paddingHorizontal:16,borderWidth:1.5,borderColor:c.gold,borderRadius:12}}><Text style={{color:c.text,fontSize:14}}>{reduceMotion?'تشغيل الحركة':'تقليل الحركة'}</Text></BP>
         </View>
         <BP onPress={()=>setView('notifs')} style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الإشعارات</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></BP>
         {user&&<BP onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:16,paddingVertical:13,alignItems:'center'}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></BP>}
@@ -1992,7 +2017,7 @@ function AppInner(){
       {recPhase==='rec'&&<Animated.View pointerEvents="none" style={{position:'absolute',alignSelf:'center',top:-4,width:70,height:70,borderRadius:35,borderWidth:2,borderColor:'#B3261E',opacity:pulseOp,transform:[{scale:pulseSc}]}}/>}
       <BP onPress={()=>{if(recPhase==='idle')setRecPrefill(null);setView('rec');}} onLongPress={()=>{if(view!=='m')return;if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} delayLongPress={350} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:recPhase==='idle'?31:12,backgroundColor:c.band,borderWidth:3,borderColor:recPhase!=='idle'?'#B3261E':(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>
         {recPhase==="idle"?<Ionicons name="mic" size={30} color="#fff"/>:<View style={{width:22,height:22,borderRadius:4,backgroundColor:"#B3261E"}}/>}</BP></View>
-    {!!toast&&<FadeIn><View style={{position:'absolute',bottom:100,alignSelf:'center',backgroundColor:'#222',padding:10,borderRadius:8}}><Text style={{color:'#fff'}}>{toast}</Text></View></FadeIn>}
+    {!!toast&&<FadeIn style={{position:'absolute',bottom:100,left:24,right:24,alignItems:'center'}}><View style={{backgroundColor:'#222',paddingVertical:12,paddingHorizontal:18,borderRadius:10,maxWidth:'100%'}}><Text style={{color:'#fff',textAlign:'center'}}>{toast}</Text></View></FadeIn>}
 
     <Modal visible={menu} transparent animationType="fade" onRequestClose={()=>setMenu(false)}>
       <BP style={[L,{flex:1,backgroundColor:'rgba(0,0,0,0.4)'}]} onPress={()=>setMenu(false)}>

@@ -1088,6 +1088,7 @@ function AppInner(){
   const [reqMode,setReqMode]=useState('received');
   const [barW,setBarW]=useState(0);
   const tabX=useRef(new Animated.Value(0)).current;
+  const tabOp=useRef(new Animated.Value(1)).current;
   const [reduceMotion,setReduceMotion]=useState(false);
   const [editProfile,setEditProfile]=useState(false);
   const [firstActive,setFirstActive]=useState(null);
@@ -1100,11 +1101,14 @@ function AppInner(){
   useEffect(()=>{
     if(!barW)return;
     const idx={home:0,m:1,com:3,more:4}[view];
-    if(idx===undefined)return;
+    if(idx===undefined){Animated.timing(tabOp,{toValue:0,duration:MOTION.reduce?0:180,useNativeDriver:false}).start();return;}
+    Animated.timing(tabOp,{toValue:1,duration:0,useNativeDriver:false}).start();
+    // الشريط بالعربي معكوس: الرئيسية على اليمين، فنحسب الموقع من اليسار بعد عكس الترتيب
+    const vis=4-idx;
     const w=[64,64,62,64,64];
     const sp=(barW-318)/5;
-    let left=sp/2;for(let j=0;j<idx;j++)left+=w[j]+sp;
-    Animated.timing(tabX,{toValue:left,duration:MOTION.reduce?0:260,useNativeDriver:true}).start();
+    let left=sp/2;for(let j=0;j<vis;j++)left+=w[j]+sp;
+    Animated.timing(tabX,{toValue:left,duration:MOTION.reduce?0:260,useNativeDriver:false}).start();
   },[view,barW]);
   useEffect(()=>{if(MOTION.reduce)return;vOp.setValue(0.55);Animated.timing(vOp,{toValue:1,duration:240,useNativeDriver:true}).start();},[view]);
   useEffect(()=>{
@@ -1829,8 +1833,7 @@ function AppInner(){
           <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>المظهر</Text>
           <View style={{flexDirection:'row-reverse',marginTop:10}}>
             {[['dark','ليلي'],['light','نهاري'],['system','تلقائي']].map(([k,l])=><BP key={k} onPress={()=>{setThemeMode(k);AsyncStorage.setItem('theme',k).catch(()=>{});saveMemo({...memo,theme:k});}} style={chipS(themeMode===k)}><Text style={{color:themeMode===k?'#FFFFFF':c.text}}>{l}</Text></BP>)}
-          </View>
-          <BP onPress={()=>setReduceMotion(v=>!v)} style={{alignSelf:'center',marginTop:12,paddingVertical:8,paddingHorizontal:16,borderWidth:1.5,borderColor:c.gold,borderRadius:12}}><Text style={{color:c.text,fontSize:14}}>{reduceMotion?'تشغيل الحركة':'تقليل الحركة'}</Text></BP>
+          <BP onPress={()=>setReduceMotion(v=>!v)} style={{marginLeft:8,paddingVertical:10,paddingHorizontal:12,borderWidth:1.5,borderColor:c.gold,borderRadius:12,alignItems:'center',justifyContent:'center'}}><Text style={{color:c.text,fontSize:13}}>{reduceMotion?'تشغيل الحركة':'تقليل الحركة'}</Text></BP></View>
         </View>
         <BP onPress={()=>setView('notifs')} style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الإشعارات</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></BP>
         {user&&<BP onPress={()=>signOut().then(()=>{setView('home');note('تم تسجيل الخروج');}).catch(()=>note('تعذر تسجيل الخروج'))} style={{marginTop:24,borderWidth:1.5,borderColor:'#B3261E',borderRadius:16,paddingVertical:13,alignItems:'center'}}><Text style={{color:'#B3261E',fontSize:16}}>تسجيل الخروج</Text></BP>}
@@ -2012,7 +2015,7 @@ function AppInner(){
     </View>
     <View pointerEvents={show?'auto':'none'} style={{height:84+insets.bottom,opacity:show?1:0}}>
       <View onLayout={e=>setBarW(e.nativeEvent.layout.width)} style={{position:'absolute',left:12,right:12,bottom:8+insets.bottom,height:62,borderRadius:31,borderWidth:1.5,borderColor:c.gold,backgroundColor:c.page,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-around',elevation:6}}>
-          {barW>0&&<Animated.View pointerEvents="none" style={{position:'absolute',left:0,top:9,width:64,height:44,borderRadius:22,backgroundColor:c.head,borderWidth:1.5,borderColor:c.green,transform:[{translateX:tabX}]}}/>}
+          {barW>0&&<Animated.View pointerEvents="none" style={{position:'absolute',top:9,width:64,height:44,borderRadius:22,backgroundColor:c.head,borderWidth:1.5,borderColor:c.green,left:tabX,opacity:tabOp}}/>}
         <Tab k="home" l="الرئيسية" ic="home-outline"/><Tab k="m" l="المصحف" ic="book-outline" v="m"/><View style={{width:62}}/><Tab k="com" l="المجتمعات" ic="people-outline"/><Tab k="more" l="المزيد" ic="ellipsis-horizontal"/></View>
       {recPhase==='rec'&&<Animated.View pointerEvents="none" style={{position:'absolute',alignSelf:'center',top:-4,width:70,height:70,borderRadius:35,borderWidth:2,borderColor:'#B3261E',opacity:pulseOp,transform:[{scale:pulseSc}]}}/>}
       <BP onPress={()=>{if(recPhase==='idle')setRecPrefill(null);setView('rec');}} onLongPress={()=>{if(view!=='m')return;if(recPhase==='idle')setRecPrefill(null);setRecOpen(true);}} delayLongPress={350} style={{position:'absolute',alignSelf:'center',top:0,width:62,height:62,borderRadius:recPhase==='idle'?31:12,backgroundColor:c.band,borderWidth:3,borderColor:recPhase!=='idle'?'#B3261E':(view==='rec'||view==='voice')?'#4CAF73':c.gold,alignItems:'center',justifyContent:'center',elevation:8}}>

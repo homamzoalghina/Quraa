@@ -233,6 +233,36 @@ function PublicProfile({userId,pubName,c,note,CH,onBack}){
 }
 
 // ---- طلباتي: الواردة (تقبل أو ترفض) والمرسلة (تقدر تلغي المعلّقة) ----
+// ---- مشغّل للتسجيلات المحمّلة: زر تشغيل وإيقاف، وشريط موجي يتقدم مع التشغيل ----
+function DlPlayer({item,c,note}){
+  const [sound,setSound]=useState(null);
+  const [playing,setPlaying]=useState(false);
+  const [pos,setPos]=useState(0);
+  useEffect(()=>()=>{if(sound)sound.unloadAsync().catch(()=>{});},[sound]);
+  const toggle=async()=>{try{
+      if(sound&&playing){await sound.pauseAsync();setPlaying(false);return;}
+      if(sound){await sound.playAsync();setPlaying(true);return;}
+      const {sound:snd}=await Audio.Sound.createAsync({uri:item.file},{shouldPlay:true});
+      snd.setOnPlaybackStatusUpdate(st=>{if(st.isLoaded){setPos(st.durationMillis?st.positionMillis/st.durationMillis:0);if(st.didJustFinish){setPlaying(false);setPos(0);}}});
+      setSound(snd);setPlaying(true);
+    }catch(e){note('تعذر تشغيل التسجيل');}};
+  const bars=Array.from({length:40},(_,i)=>6+Math.abs(Math.sin(i*1.7+item.id.length))*18);
+  const done=Math.floor(pos*bars.length);
+  return <View style={{marginTop:10,backgroundColor:c.head,borderRadius:16,borderWidth:1,borderColor:c.gold,padding:12}}>
+    <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>
+      <Text style={{color:c.text,fontWeight:'700',flex:1,textAlign:'right'}}>{item.name}</Text>
+      <Ionicons name="checkmark-circle" size={20} color={c.green}/>
+    </View>
+    <View style={{flexDirection:'row-reverse',alignItems:'center',marginTop:10}}>
+      <BP onPress={toggle} style={{width:44,height:44,borderRadius:22,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name={playing?'pause':'play'} size={20} color="#F3DC8A"/></BP>
+      <View style={{flex:1,flexDirection:'row-reverse',alignItems:'flex-end',height:36,marginRight:10}}>
+        {bars.map((h,i)=><View key={i} style={{flex:1,marginHorizontal:1,height:h,borderRadius:2,backgroundColor:i<done?c.green:c.gold}}/>)}
+      </View>
+    </View>
+    <Text style={{color:c.sub,textAlign:'right',fontSize:12,marginTop:6}}>{fmtMs(item.durationMs||0)}</Text>
+  </View>;
+}
+
 function RequestsScreen({c,note,CH,mode}){
   const [data,setData]=useState(null);
   const load=()=>{fetchMyRequests().then(setData).catch(()=>setData({sent:[],received:[]}));};
@@ -256,7 +286,20 @@ function RequestsScreen({c,note,CH,mode}){
       const {sound}=await Audio.Sound.createAsync({uri:url});
       await sound.playAsync();
     }catch(e){note('تعذر تشغيل التسجيل');}};
-  const confirm=async(r)=>{try{await confirmDelivery(r.id);note('تم التأكيد، الملف انحذف من السيرفر');load();}catch(e){note('تعذر التأكيد');}};
+  const confirm=async(r)=>{try{
+      const url=await playUrlFor(r.recordings.storage_path);
+      const dir=FileSystem.documentDirectory+'downloads/';
+      await FileSystem.makeDirectoryAsync(dir,{intermediates:true}).catch(()=>{});
+      const ext=/\.wav$/i.test(r.recordings.storage_path)?'wav':'m4a';
+      const file=dir+r.id+'.'+ext;
+      const res=await FileSystem.downloadAsync(url,file);
+      if(!res||res.status!==200) throw new Error('download');
+      await confirmDelivery(r.id);
+      const cur=JSON.parse((await AsyncStorage.getItem('downloads'))||'[]');
+      cur.unshift({id:r.id,name:label(r),file,durationMs:r.recordings.duration_ms||0});
+      await AsyncStorage.setItem('downloads',JSON.stringify(cur));
+      note('تم التحميل إلى الجوال، والملف انحذف من السيرفر');load();
+    }catch(e){note('تعذر التحميل، تأكد من الاتصال');}};
   const st={pending:'قيد الانتظار',approved:'تمت الموافقة',rejected:'مرفوض',cancelled:'ملغي',delivered:'تم التسليم'};
   const label=(r)=>{const x=r.recordings||{};return rangeLabel(x.surah,x.from_ayah,x.to_surah,x.to_ayah,CH);};
   const card={marginTop:10,backgroundColor:c.head,borderRadius:14,borderWidth:1,borderColor:c.gold,padding:12};
@@ -280,7 +323,7 @@ function RequestsScreen({c,note,CH,mode}){
       <Text style={{color:c.sub,textAlign:'right',marginTop:4,fontSize:12}}>{st[r.status]||r.status}</Text>
       {r.status==='approved'&&<View style={{flexDirection:'row-reverse',marginTop:10}}>
         <BP onPress={()=>listen(r)} style={{flex:1,marginLeft:6,backgroundColor:'#1F4D36',borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:'#FFFFFF'}}>استماع</Text></BP>
-        <BP onPress={()=>confirm(r)} style={{flex:1,marginRight:6,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:c.text}}>تأكيد التحميل</Text></BP>
+        <BP onPress={()=>confirm(r)} style={{flex:1,marginRight:6,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:9,alignItems:'center',flexDirection:'row-reverse',justifyContent:'center'}}><Ionicons name="download-outline" size={16} color={c.text}/><Text style={{color:c.text,marginRight:6}}>تحميل</Text></BP>
       </View>}
             {r.status==='pending'&&<BP onPress={()=>act(r,'cancel')} style={{marginTop:10,borderWidth:1.5,borderColor:c.gold,borderRadius:12,paddingVertical:9,alignItems:'center'}}><Text style={{color:c.text}}>إلغاء الطلب</Text></BP>}
     </View>)}
@@ -1091,6 +1134,9 @@ function AppInner(){
   const tabOp=useRef(new Animated.Value(1)).current;
   const [reduceMotion,setReduceMotion]=useState(false);
   const [editProfile,setEditProfile]=useState(false);
+  const [downloads,setDownloads]=useState([]);
+  useEffect(()=>{AsyncStorage.getItem('downloads').then(v=>setDownloads(JSON.parse(v||'[]'))).catch(()=>{});},[]);
+  const saveDownloads=(next)=>{setDownloads(next);AsyncStorage.setItem('downloads',JSON.stringify(next)).catch(()=>{});};
   const [firstActive,setFirstActive]=useState(null);
   useEffect(()=>{if(user)getFirstActiveDay().then(setFirstActive).catch(()=>{});},[user]);
   const vOp=useRef(new Animated.Value(1)).current;
@@ -1346,7 +1392,7 @@ function AppInner(){
     <View style={{width:42,height:42,borderRadius:21,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name={ic} size={20} color="#F3DC8A"/></View>
     <View style={{flex:1,marginHorizontal:10}}><Text style={{color:c.text,fontSize:16,textAlign:'right'}}>{t}</Text><Text style={{color:c.sub,fontSize:12,textAlign:'right'}}>{sub}</Text></View>
     <Ionicons name="chevron-back" size={18} color={c.sub}/></BP>;
-  const Btn=({l,f})=><BP onPress={f} style={{padding:10}}><Text style={{color:c.green,fontSize:15}}>{l}</Text></BP>;
+  const Btn=({l,f,ic})=><BP onPress={f} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:8,paddingHorizontal:14,marginVertical:4,marginHorizontal:4,borderWidth:1.5,borderColor:c.gold,borderRadius:16,backgroundColor:c.head}}>{ic?<Ionicons name={ic} size={16} color={c.green} style={{marginLeft:6}}/>:null}<Text style={{color:c.green,fontSize:14}}>{l}</Text></BP>;
   const Opt=({ic,t,f})=><BP onPress={f} style={{flexDirection:'row-reverse',alignItems:'center',paddingVertical:6,paddingHorizontal:8}}>
     <View style={{width:58,height:58,borderRadius:29,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name={ic} size={28} color="#F3DC8A"/></View>
     <Text style={{color:c.text,fontSize:17,marginHorizontal:12}}>{t}</Text></BP>;
@@ -1828,6 +1874,7 @@ function AppInner(){
         <BP onPress={()=>setView('account')} style={{marginTop:20,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><View style={{flexDirection:'row-reverse',alignItems:'center'}}>{user&&user.user_metadata&&user.user_metadata.avatar_url?<Image source={{uri:user.user_metadata.avatar_url}} style={{width:40,height:40,borderRadius:20,marginLeft:12}}/>:<View style={{width:40,height:40,borderRadius:20,marginLeft:12,backgroundColor:c.band,alignItems:'center',justifyContent:'center'}}><Ionicons name="person" size={20} color={c.gold}/></View>}<Text style={{color:c.text,fontSize:16,fontWeight:'700'}}>{myName||'حسابي'}</Text></View><Ionicons name="chevron-back" size={18} color={c.sub}/></BP>
         <BP onPress={()=>{setReqMode('received');setView('reqs');}} style={{marginTop:12,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الطلبات الواردة</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></BP>
         <BP onPress={()=>{setReqMode('sent');setView('reqs');}} style={{marginTop:12,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16,flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:c.text,fontSize:16}}>الطلبات المرسلة</Text><Ionicons name="chevron-back" size={18} color={c.sub}/></BP>
+        {downloads.length>0&&<View style={{marginTop:16}}><Text style={{color:c.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>التسجيلات المحمّلة</Text>{downloads.map(d=><DlPlayer key={d.id} item={d} c={c} note={note}/>)}</View>}
         {user&&<MyPublished c={c} note={note} CH={CH}/>}
                 <View style={{marginTop:10,backgroundColor:c.head,borderRadius:18,borderWidth:1,borderColor:c.gold,padding:16}}>
           <Text style={{color:c.text,fontSize:16,textAlign:'right',fontWeight:'700'}}>المظهر</Text>
@@ -2085,7 +2132,7 @@ function AppInner(){
     {!!rngStart&&!!rngEnd&&<View style={{position:'absolute',left:10,right:10,bottom:20,backgroundColor:c.page,borderWidth:1.5,borderColor:c.gold,borderRadius:16,padding:12,alignItems:'center'}}>
       <Text style={{color:c.text,marginBottom:4}}>{'عدد الآيات: '+rangeList().length}</Text>
       <View style={{flexDirection:'row-reverse',justifyContent:'space-around',alignSelf:'stretch'}}>
-        <Btn l="نسخ" f={()=>copyFlow(rangeList())}/><Btn l="مشاركة" f={()=>shareFlow(rangeList())}/><Btn l="صورة" f={()=>imgFlow(rangeList())}/><Btn l="إلغاء" f={()=>{setRngStart(null);setRngEnd(null);}}/></View></View>}
+        <Btn ic="copy-outline" l="نسخ" f={()=>copyFlow(rangeList())}/><Btn ic="share-social-outline" l="مشاركة" f={()=>shareFlow(rangeList())}/><Btn ic="image-outline" l="صورة" f={()=>imgFlow(rangeList())}/><Btn l="إلغاء" f={()=>{setRngStart(null);setRngEnd(null);}}/></View></View>}
     {!!shot&&<View collapsable={false} ref={shotRef} style={{position:'absolute',left:-5000,top:0}}>{shot.kh?<KhatmaCard d={shot.kh}/>:shot.p?<PageCard p={shot.p}/>:shot.list?<MultiCard list={shot.list} wi={shot.tr}/>:<ShareCard o={shot.o} wi={shot.tr}/>}</View>}
 
     <Modal visible={!!o&&view==='m'} transparent animationType="slide" onRequestClose={()=>{setSel(null);}}>
@@ -2095,7 +2142,7 @@ function AppInner(){
         <FlatList data={[0]} keyExtractor={()=>'k'} renderItem={()=><View><Text style={{fontFamily:'Hafs',fontSize:24,color:c.text,textAlign:'right',marginVertical:8}}>{o.t}</Text>
           <Text style={{color:c.sub,fontSize:15,textAlign:'left'}}>{TR[key]}</Text><Text style={{color:c.sub,fontSize:11,textAlign:'left',marginTop:4}}>Translation: Pickthall</Text></View>}/>
         <View style={{flexDirection:'row-reverse',justifyContent:'space-around'}}>
-          <Btn l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn l="استمع" f={()=>{setRecPick({title:'تسجيلات الآية '+o.a,items:allRecs.filter(x=>x.surah===o.s&&o.a>=x.fromAyah&&o.a<=x.toAyah)});closeSheet();}}/><Btn l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
+          <Btn ic="copy-outline" l="نسخ" f={()=>{closeSheet();copyFlow([o]);}}/><Btn ic="share-social-outline" l="مشاركة" f={()=>{closeSheet();shareFlow([o]);}}/><Btn ic="image-outline" l="صورة" f={()=>{closeSheet();imgFlow([o]);}}/><Btn ic="resize-outline" l="نطاق" f={()=>{setRngStart({s:o.s,a:o.a});setRngEnd(null);closeSheet();note('اضغط رقم الآية الأخيرة');}}/><Btn ic="headset-outline" l="استمع" f={()=>{setRecPick({title:'تسجيلات الآية '+o.a,items:allRecs.filter(x=>x.surah===o.s&&o.a>=x.fromAyah&&o.a<=x.toAyah)});closeSheet();}}/><Btn ic="bookmark-outline" l="علامة" f={()=>{saveMarks([...marks,{page:o.p,s:o.s,a:o.a,t:CH[o.s-1].n,time:Date.now()}]);note('أُضيفت العلامة');}}/></View></View>}</View>
     </Modal>
   {recOpen&&view==='m'&&!recEditing&&<View pointerEvents="box-none" style={{position:'absolute',left:10,right:10,bottom:100,zIndex:1000,elevation:30}}><RecScreen compact onClose={()=>setRecOpen(false)} onOpenFull={()=>setView('rec')} c={c} note={note} CH={CH} prefill={recPrefill} readerName={myName||'أنا'} ctrl={recCtrl} onStatus={(p,d)=>{setRecPhase(p);setRecDur(d);}} initialPhase={recPhase} initialDur={recDur} editingP={recEditing} setEditingP={setRecEditing}/></View>}
   </Animated.View>;
